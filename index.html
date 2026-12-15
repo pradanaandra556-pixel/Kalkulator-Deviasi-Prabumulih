@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="id"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kalkulator Deviasi & Laporan Dinas KA</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header><div class="wrap">
+ <div style="display:flex;align-items:center;gap:12px"><button class="btn l" id="navBtn" onclick="toggleNav()" aria-expanded="true" title="Buka / tutup menu" style="font-size:16px;padding:8px 12px">☰</button><div><h1>🚆 Kalkulator Deviasi & Laporan Dinas KA Stasiun Prabumulih <span class="tag">GAPEKA</span></h1>
+ <p class="sub">Hitung deviasi kedatangan/keberangkatan KA & Buat Laporan Dinas Stasiun Prabumulih</p></div></div>
+ <div class="bar" style="gap:20px;flex-wrap:nowrap"><div class="hclk"><b id="clk" class="mono">--:--:--</b><span id="cdt"></span></div><button class="btn l" onclick="openMaster()">🗄 Master GAPEKA <span class="badge" id="bMaster">0</span></button></div>
+</div></header>
+<div class="shell">
+<nav class="tabs"><div class="wrap">
+ <button class="tab on" id="tbCalc" onclick="tab('calc')">🧮 Kalkulator Deviasi</button>
+ <button class="tab" id="tbRep" onclick="tab('rep')">📋 Laporan Dinas Stasiun <span class="badge" id="bRep">0</span></button>
+ <button class="tab" id="tbRekap" onclick="tab('rekap')">📊 Rekap Bulanan</button>
+ <button class="tab" id="tbCal" onclick="tab('cal')">📅 Kalender Dinasan</button>
+</div></nav>
+
+<main class="wrap">
+<section id="pCalc" class="grid g2">
+ <div class="card" style="align-self:start">
+  <div class="hd"><h2>Input Realisasi Aktual</h2><span class="sub">Jam resmi terkunci otomatis</span></div>
+  <form onsubmit="saveRec(event)">
+   <div class="f" style="position:relative"><label for="trainQ">Kereta Api</label>
+    <input id="trainQ" type="text" placeholder="Ketik no / nama KA…" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="trainSearch()" onfocus="this.select();trainSearch()" onblur="trainBlur()" onkeydown="trainKey(event)">
+    <div id="trainDD" class="dd hidden"></div>
+    <select id="selTrain" class="hidden" onchange="fillSched()"></select></div>
+   <div class="f"><label>Stasiun</label><select id="selSched" onchange="showSched()"></select></div>
+   <div class="f"><label for="tDate">Tanggal KA</label><input type="date" id="tDate" required onchange="pm={};refresh()"></div>
+   <div id="blbBox" class="blb hidden"><label class="chk"><input type="checkbox" id="blbChk" onchange="toggleBlb()"><span><b>Berhenti Luar Biasa (BLB)</b><small>KA langsung (ls) berhenti di stasiun. Isi jam kedatangan dan keberangkatan aktual; deviasi dihitung terhadap jam ls GAPEKA.</small></span></label></div>
+   <div id="mv"></div>
+   <button class="btn w" type="submit">＋ Hitung Deviasi & Tambah ke Laporan</button>
+   <p class="sub" style="margin-top:8px">Isi jam aktual kedatangan dan keberangkatan sekaligus; kosongkan yang belum terjadi. Tanggal Lewat otomatis +1 hari bila lewat tengah malam, bisa diubah manual.</p>
+  </form>
+ </div>
+ <div class="sumP">
+  <div class="tiles">
+   <div class="tile"><span>KA Lewat</span><b id="fL">0</b></div>
+   <div class="tile ok"><span>Tepat Waktu</span><b id="fO">0</b></div>
+   <div class="tile bad"><span>Terlambat</span><b id="fT">0</b></div>
+  </div>
+  <div class="fd" id="fD"></div>
+ </div>
+ <div>
+  <div class="card" style="padding:0;overflow:hidden">
+   <div class="hd" style="padding:14px 16px 10px;margin:0"><div class="bar"><h2>Riwayat Tgl Lewat</h2><input type="date" id="hDateIn" style="width:auto;padding:5px 8px" onchange="renderHist()"></div>
+    <div class="bar"><button class="btn g" style="padding:6px 10px;font-size:12px" onclick="exportCSV()">CSV</button><button class="btn d" style="padding:6px 10px;font-size:12px" onclick="clearDay()">Hapus Hari Ini</button></div></div>
+   <div class="tw"><table><thead><tr><th>KA / Tanggal</th><th>Stasiun</th><th>Gerak</th><th>GAPEKA</th><th>Aktual</th><th>Deviasi</th><th></th></tr></thead><tbody id="hBody"></tbody></table></div>
+  </div>
+ </div>
+</section>
+
+<section id="pRep" class="grid g2 hidden">
+ <div>
+  <div class="card">
+   <div class="hd"><h2>Header Laporan</h2></div>
+   <div class="f"><label>Stasiun Tugas</label><input id="rSt" oninput="saveCfg()"></div>
+   <div class="row f"><div><label>Tanggal Laporan</label><input type="date" id="rDate" oninput="saveCfg()"></div><div><label>Shift Jam</label><input id="rShift" oninput="saveCfg()"></div></div>
+   <p class="sub">Hari: <b id="rDay"></b></p>
+  </div>
+  <div class="card">
+   <div class="hd"><h2>Kondisi Emplasemen</h2><span class="sub">Jalur tetap, isi status saja</span></div>
+   <div id="tracks"></div>
+  </div>
+ </div>
+ <div class="card">
+  <div class="hd"><h2>Output Laporan</h2><span class="sub">Format otomatis</span></div>
+  <textarea id="out" readonly></textarea>
+  <div class="acts">
+   <button class="btn" onclick="copyRep()">Salin Teks</button>
+   <button class="btn s" onclick="printRep()">Cetak / PDF</button>
+  </div>
+ </div>
+</section>
+<section id="pRekap" class="hidden">
+ <div class="card">
+  <div class="hd"><h2>Rekap Bulanan Perjalanan KA</h2>
+   <div class="bar"><button class="btn l" onclick="shiftMonth('mMonth',-1,buildRekap)" title="Bulan sebelumnya">‹</button><input type="month" id="mMonth" style="width:auto;padding:6px 8px" onchange="buildRekap()"><button class="btn l" onclick="shiftMonth('mMonth',1,buildRekap)" title="Bulan berikutnya">›</button></div>
+  </div>
+  <div class="rk" id="rkTiles"></div>
+  <div class="acts" style="margin:0 0 4px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+   <button class="btn g" onclick="rekapCSV()">Unduh CSV</button>
+   <button class="btn" onclick="rekapCopy()">Salin Teks</button>
+   <button class="btn s" onclick="rekapPrint()">Cetak / PDF</button>
+  </div>
+  <p class="sub" style="margin-top:8px">Dihitung per KA per tanggal lewat; deviasi yang dipakai adalah yang terbesar dari dat/ls/ber KA tersebut (sama seperti ringkasan harian). Tepat waktu ≤ 2 menit.</p>
+ </div>
+ <div class="card">
+  <div class="hd"><h2>Rekap per Tanggal</h2></div>
+  <div class="tw"><table><thead><tr><th>Tanggal</th><th>KA</th><th>Tepat</th><th>Terlambat</th><th>Ketepatan</th><th>Rata² Dev</th><th>Maks Dev</th></tr></thead><tbody id="rkDay"></tbody></table></div>
+ </div>
+ <div class="card">
+  <div class="hd"><h2>Rekap per Kereta Api</h2></div>
+  <div class="tw"><table><thead><tr><th>No / Nama KA</th><th>Frekuensi</th><th>Tepat</th><th>Terlambat</th><th>Ketepatan</th><th>Rata² Dev</th><th>Maks Dev</th></tr></thead><tbody id="rkKa"></tbody></table></div>
+ </div>
+</section>
+
+<section id="pCal" class="hidden">
+ <div class="card">
+  <div class="hd"><h2>Petugas Dinas Hari Ini</h2><span class="sub" id="cTodayLbl"></span></div>
+  <div class="tw"><table class="tdy"><thead><tr><th>Dinas</th><th>PPKA</th><th>PAP</th></tr></thead><tbody id="cToday"></tbody></table></div>
+ </div>
+ <div class="card">
+  <div class="hd"><h2>Kalender Dinasan <span class="tag">5 PPKA · 4 PAP</span></h2>
+   <div class="bar"><button class="btn l" id="cEditBtn" onclick="toggleCalEdit()">🔒 Terkunci · Edit Dinasan</button><button class="btn l" onclick="shiftMonth('cMonth',-1,renderCal)" title="Bulan sebelumnya">‹</button><input type="month" id="cMonth" style="width:auto;padding:6px 8px" onchange="renderCal()"><button class="btn l" onclick="shiftMonth('cMonth',1,renderCal)" title="Bulan berikutnya">›</button></div>
+  </div>
+  <div class="bar legend" id="cLegend"></div>
+  <div id="cEditNote" class="blb hidden"><b>Mode edit aktif.</b> Klik sel untuk menukar dinas (P → S → M → L → C) dan ubah nama petugas. Tekan “Selesai Edit” bila sudah.</div>
+  <div class="cal-w" id="cTable"></div>
+  <p class="sub" style="margin-top:10px">Kalender terkunci agar tidak terpencet; tekan “Edit Dinasan” untuk menukar dinas manual atau mengubah nama petugas. Sel bergaris putus oranye = penyesuaian manual (tukar dinas/cuti). </p>
+  <div class="acts" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+   <button class="btn g" onclick="calCSV()">Unduh CSV</button>
+   <button class="btn" onclick="calCopy()">Salin Teks</button>
+   <button class="btn s" onclick="calPrint()">Cetak / PDF</button>
+  </div>
+ </div>
+ <div class="card">
+  <div class="hd"><h2>Pengaturan Pola Dinasan</h2><span class="sub">Tersimpan otomatis</span></div>
+  <div class="sg">
+   <div class="f"><label>Tanggal Mulai Siklus</label><input type="date" id="cAnchor" onchange="calSet()"></div>
+   <div class="f"><label>Pola PPKA (5 petugas)</label><input id="cPatPPKA" onchange="calSet()" placeholder="P S M L L"></div>
+   <div class="f"><label>Pola PAP (4 petugas)</label><input id="cPatPAP" onchange="calSet()" placeholder="P S M L"></div>
+  </div>
+  <div class="sg">
+   <div class="f"><label>Jam Pagi (P)</label><input id="cHrP" onchange="calSet()"></div>
+   <div class="f"><label>Jam Siang (S)</label><input id="cHrS" onchange="calSet()"></div>
+   <div class="f"><label>Jam Malam (M)</label><input id="cHrM" onchange="calSet()"></div>
+  </div>
+  <p class="sub">Kode: P = Pagi, S = Siang, M = Malam, L = Libur, C = Cuti. Petugas ke-1 memulai dari kode pertama pola, petugas ke-2 dari kode kedua, dst., sehingga tiap hari otomatis terisi 1 petugas per dinas (PPKA: 1 P, 1 S, 1 M, 2 libur; PAP: 1 P, 1 S, 1 M, 1 libur).</p>
+  <div class="bar" style="margin-top:10px"><button class="btn l" onclick="calClearOv()">Hapus Penyesuaian Manual</button><button class="btn d" onclick="calReset()">Reset Kalender</button></div>
+ </div>
+</section>
+</main>
+</div>
+
+<div id="modal" class="modal hidden"><div class="mb">
+ <div class="hd" style="margin-bottom:0"><h2>Jadwal GAPEKA</h2><button class="x" onclick="closeMaster()" style="font-size:20px">✕</button></div>
+ <div class="bar" style="margin:12px 0 0">
+  <input id="mSearch" placeholder="Cari No / Nama KA…" oninput="renderMaster()" style="max-width:220px">
+  <button class="btn l" onclick="$('addF').classList.toggle('hidden')">＋ KA / Jadwal</button>
+ </div>
+ <form id="addF" class="hidden card" style="margin-top:12px;padding:12px" onsubmit="addMaster(event)">
+  <div class="row f"><div><label>No. KA</label><input id="nNo" required></div><div><label>Nama KA</label><input id="nName" required></div></div>
+  <div class="row f" style="grid-template-columns:repeat(3,1fr)"><div><label>Stasiun</label><input id="nSt" value="Prabumulih" required></div>
+   <div><label>Gerak</label><select id="nTy"><option value="ls">ls</option><option value="dat">dat</option><option value="ber">ber</option></select></div>
+   <div><label>Jam</label><input type="text" id="nTm" required inputmode="numeric" maxlength="5" placeholder="HH:MM" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="Format 24 jam, contoh 07:05 atau 19:30" autocomplete="off" oninput="fmt24(this)"></div></div>
+  <button class="btn" type="submit">Simpan</button>
+  <span class="sub"> Nomor KA yang sudah ada: jadwal ditambah/diperbarui.</span>
+ </form>
+ <div class="ml" id="mList"></div>
+ <div class="hd" style="border:0;margin:10px 0 0;padding:0"><button class="btn d" onclick="resetMaster()">Reset ke Default</button><span class="sub" id="mCount"></span></div>
+</div></div>
+<div id="toast" class="hidden"></div>
+<pre id="printArea"></pre>
+<div id="printCal"></div>
+
+<script src="app.js"></script>
+</body></html>
