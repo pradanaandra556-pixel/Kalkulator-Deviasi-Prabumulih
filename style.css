@@ -83,7 +83,7 @@ table.cal .nm{position:sticky;left:0;z-index:1;background:var(--card);text-align
 table.cal td.gh{background:var(--in);font-weight:700;color:var(--navy);text-align:left;padding:6px 8px;position:static}
 table.cal td.sc{font-weight:700;font-family:ui-monospace,Menlo,Consolas,monospace;cursor:default;user-select:none}table.cal.ed td.sc{cursor:pointer}table.cal.ed td.sc:hover{filter:brightness(.93)}
 .sP{background:var(--cPb);color:var(--cPx)}.sS{background:var(--cSb);color:var(--cSx)}.sM{background:var(--cMb);color:var(--cMx)}.sL{background:var(--cLb);color:var(--cLx)}.sC{background:var(--cCb);color:var(--cCx)}
-td.ov{outline:2px dashed var(--or);outline-offset:-2px}
+
 table.cal td.cw{color:var(--bd2);background:var(--bdb);font-weight:700}table.cal td.cok{color:var(--ok);font-size:10px}
 table.cal td.cn{font-weight:700;font-family:ui-monospace,monospace;min-width:32px}
 .nmi{width:112px;padding:3px 6px;border-radius:6px;font-size:12px;font-weight:700}
@@ -123,3 +123,50 @@ table.cal td.nm.tdy{background:var(--pri);color:#fff}table.cal td.nm.we{color:va
 body.navoff .tabs{display:none}body.navoff .shell>main{border-left:0}
 .dd{position:absolute;left:0;right:0;top:100%;z-index:50;margin-top:4px;background:var(--card);border:1px solid var(--pri);border-radius:10px;max-height:260px;overflow-y:auto;box-shadow:0 8px 20px rgba(11,99,197,.18)}
 .ddi{padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--bd)}.ddi:last-child{border-bottom:0}.ddi.on,.ddi:hover{background:#eaf3ff}
+
+table.cal td.cw{background:transparent;color:var(--mut)}
+
+/* ---- Tema modern: biru kereta + oranye sinyal ---- */
+@media screen{
+:root{--bg:#eef2f8;--tx:#132238;--bd:#dde5f0;--pri:#1257c9;--navy:#0b2a55;--in:#f5f8fc}
+body{font-family:"Plus Jakarta Sans",system-ui,"Segoe UI",sans-serif}
+header{background:linear-gradient(115deg,#081f42,#0e3a78 60%,#1257c9);border:0;border-bottom:4px solid var(--or);color:#fff}
+header h1{color:#fff;font-size:18px;letter-spacing:-.01em}header .sub,header .hclk span{color:#c5d6f2}
+header .hclk b{color:#fff;font-variant-numeric:tabular-nums}
+header .btn.l{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
+header .tag{background:var(--or);color:#fff}
+.shell>main{border:0}
+.tabs{border:0;background:transparent;top:8px}
+.tabs .tab{border:0;border-radius:12px;transition:background .15s}
+.tabs .tab:hover{background:#fff}
+.tabs .tab.on{background:var(--pri);color:#fff;box-shadow:0 6px 16px rgba(18,87,201,.3)}
+.tab.on .badge{background:var(--or)}
+.card{border:1px solid var(--bd);border-radius:18px;box-shadow:0 8px 24px rgba(11,42,85,.07)}
+.hd{border-bottom:0;padding-bottom:0}h2{font-size:16px}
+label{text-transform:none;letter-spacing:0;font-size:12px}
+input,select{border-radius:12px;min-height:42px}
+input:focus,select:focus,textarea:focus{outline:3px solid rgba(18,87,201,.3);border-color:var(--pri);background:#fff}
+.btn{border-radius:12px;min-height:40px;transition:filter .15s,transform .1s}
+.btn:hover{filter:brightness(1.07)}.btn:active{transform:scale(.97)}
+button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.btn.w{background:linear-gradient(90deg,#1257c9,#1a73e8);min-height:48px;box-shadow:0 8px 18px rgba(18,87,201,.28)}
+label.btn{display:inline-flex;align-items:center;margin:0;color:var(--pri)}
+th,table.cal th{background:var(--in);border-bottom:1px solid var(--bd);text-transform:none}
+table.cal th.tdy{background:var(--pri)}
+tbody tr:hover td{background-color:#f8faff}
+.sumP{border:0;background:transparent;padding:0}
+.sumP .tile{background:#fff;border:0;border-bottom:4px solid var(--pri);box-shadow:0 8px 24px rgba(11,42,85,.07)}
+.sumP .tile.ok{border-bottom-color:#16a34a}.sumP .tile.bad{border-bottom-color:#e11d48}
+.mvr,.rk .t,.mi{border-radius:14px}
+.mb{border-radius:20px;box-shadow:0 24px 60px rgba(8,31,66,.35)}
+.modal{backdrop-filter:blur(4px)}
+}
+@media screen and (max-width:700px){
+header .wrap{padding:12px}header h1{font-size:15px}#navBtn{display:none}
+.tabs,body.navoff .tabs{display:block;position:fixed;top:auto;bottom:0;left:0;right:0;width:auto;z-index:60;background:#fff;box-shadow:0 -4px 18px rgba(11,42,85,.12)}
+.tabs .wrap{flex-direction:row;gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+.tabs .tab{flex:1;text-align:center;font-size:11px;padding:8px 2px}
+main.wrap{padding-bottom:96px}.card{padding:14px}
+.sumP .tile b{font-size:32px}#toast{bottom:90px}
+}
+.grid>*{min-width:0}@media(max-width:899px){.grid{grid-template-columns:minmax(0,1fr)}}

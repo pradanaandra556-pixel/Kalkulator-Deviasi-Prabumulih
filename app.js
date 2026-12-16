@@ -8,11 +8,14 @@ const MON=['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','S
 
 // Data default (Stasiun Prabumulih). Format: [no, nama, [[gerak, jam], ...]]
 // CATATAN: contoh data — cocokkan dengan GAPEKA resmi sebelum dipakai.
-var DEF=window.DEF||[]; // data default belum ada di file asli; isi lewat Master GAPEKA / Impor JSON
-const mkDef=()=>DEF.map(([no,n,s])=>({trainNo:no,trainName:n,schedules:s.map(([type,time])=>({station:"Prabumulih",type,time}))}));
 const DEFTRACKS=()=>["I","II","III","IV","V"].map(r=>({name:"Jalur "+r,status:"Kosong"}));
 
-let master=store.get('kai_master_gapeka',null); if(!Array.isArray(master)||!master.length) master=mkDef();
+let master=store.get('kai_master_gapeka',null);
+// gapeka.js = jadwal permanen; dipakai bila perangkat belum punya data atau file-nya versi baru
+const PERM=window.GAPEKA;
+if(PERM&&(!Array.isArray(master)||store.get('kai_gapeka_ver',0)!==PERM.ver)){master=PERM.data;store.set('kai_master_gapeka',master);store.set('kai_gapeka_ver',PERM.ver)}
+if(!Array.isArray(master))master=[];
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 let recs=store.get('kai_history_records',[]);
 let tracks=(()=>{const sv=store.get('kai_tracks',null);return DEFTRACKS().map((t,i)=>{const o=Array.isArray(sv)?sv.find(x=>x&&x.name===t.name)||sv[i]:null;return {name:t.name,status:(o&&String(o.status||'').trim())||'Kosong'}})})();
 let cfg=store.get('kai_cfg',{station:'Stasiun Besar C Prabumulih',shift:'00.00 s/d 11.59'});
@@ -140,6 +143,7 @@ function saveRec(e){
     const pd=$('p_'+i).value||kd,d=dev(kd,c.time,pd,act);
     const rec={id:Date.now()+i,trainNo:t.trainNo,trainName:t.trainName,station:c.station,type:c.type,schedTime:c.time,trainDate:kd,passDate:pd,actualTime:act,deviation:d};
     if(c.blb)rec.blb=true;
+    recs=recs.filter(r=>!(r.trainNo===rec.trainNo&&r.trainDate===kd&&r.type===rec.type&&r.station===rec.station));
     recs.unshift(rec);
     out.push(c.type+' '+fmt(d));if(!first)first=pd;
   });
@@ -235,7 +239,45 @@ function addMaster(e){
   else master.unshift({trainNo:no,trainName:name,schedules:[{station:st,type:ty,time:tm}]});
   saveMaster();renderMaster();$('nNo').value='';$('nName').value='';$('nTm').value='';$('addF').classList.add('hidden');toast('Master GAPEKA diperbarui');
 }
-function resetMaster(){if(confirm('Kembalikan master ke data default?')){master=mkDef();saveMaster();renderMaster();toast('Master direset')}}
+function exportPermanen(){
+  if(!master.length){alert('Master GAPEKA masih kosong.');return}
+  dl('gapeka.js','window.GAPEKA='+JSON.stringify({ver:Date.now(),data:master})+';\n','text/javascript');
+}
+function backupRec(){dl('Riwayat_KA_'+today()+'.json',JSON.stringify(recs),'application/json')}
+function restoreRec(ev){
+  const f=ev.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{
+    const p=JSON.parse(r.result),t=/^\d{4}-\d{2}-\d{2}$/,m=/^\d{2}:\d{2}$/;
+    if(!Array.isArray(p)||!p.every(x=>x&&Number.isFinite(x.id)&&Number.isFinite(x.deviation)&&RANK[x.type]!==undefined&&t.test(x.trainDate)&&t.test(x.passDate||x.trainDate)&&m.test(x.actualTime)&&m.test(x.schedTime)&&typeof x.trainNo==='string'))throw 0;
+    const ids=new Set(recs.map(x=>x.id));recs=recs.concat(p.filter(x=>!ids.has(x.id))).sort((a,b)=>b.id-a.id);
+    store.set('kai_history_records',recs);renderHist();toast('Riwayat dipulihkan');
+  }catch(e){alert('File cadangan tidak valid.')}ev.target.value=''};
+  r.readAsText(f);
+}
+// Word (.docx) tanpa pustaka: ZIP tanpa kompresi
+function crc32(b){let c=-1;for(const x of b){c^=x;for(let k=0;k<8;k++)c=(c>>>1)^(0xEDB88320&-(c&1))}return (c^-1)>>>0}
+function zip(files){
+  const e=new TextEncoder(),out=[],dir=[];let off=0,size=0;
+  const le=(...a)=>new Uint8Array(a.flatMap(([v,n])=>Array.from({length:n},(_,i)=>(v>>>8*i)&255)));
+  for(const [name,text] of files){
+    const n=e.encode(name),d=e.encode(text),meta=[[20,2],[0,2],[0,2],[0,2],[33,2],[crc32(d),4],[d.length,4],[d.length,4],[n.length,2],[0,2]];
+    const h=le([0x04034b50,4],...meta),c=le([0x02014b50,4],[20,2],...meta,[0,2],[0,2],[0,2],[0,4],[off,4]);
+    out.push(h,n,d);dir.push(c,n);off+=h.length+n.length+d.length;size+=c.length+n.length;
+  }
+  const end=le([0x06054b50,4],[0,4],[files.length,2],[files.length,2],[size,4],[off,4],[0,2]);
+  return new Blob([...out,...dir,end],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+function wordRep(){
+  const x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const body=$('out').value.split('\n').map(l=>`<w:p><w:pPr><w:spacing w:after="0"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">${esc(l).replace(/&#39;/g,"'")}</w:t></w:r></w:p>`).join('');
+  const blob=zip([
+    ['[Content_Types].xml',x+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
+    ['_rels/.rels',x+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+    ['word/document.xml',x+`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`]
+  ]);
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Laporan_Dinas_'+($('rDate').value||today())+'.docx';document.body.appendChild(a);a.click();a.remove();
+}
 function exportJSON(){dl('Master_GAPEKA_'+today()+'.json',JSON.stringify(master,null,2),'application/json')}
 function validMaster(a){return Array.isArray(a)&&a.length&&a.every(t=>t&&typeof t.trainNo==='string'&&typeof t.trainName==='string'&&Array.isArray(t.schedules)&&t.schedules.every(s=>s&&typeof s.station==='string'&&RANK[s.type]!==undefined&&/^\d{2}:\d{2}$/.test(s.time)))}
 function importJSON(ev){
@@ -323,7 +365,7 @@ function rekapPrint(){document.body.classList.remove('pc');$('printArea').textCo
 // ---- Kalender Dinasan (5 PPKA, 4 PAP)
 const SH={P:'Pagi',S:'Siang',M:'Malam',L:'Libur',C:'Cuti'},SHCYC=['P','S','M','L','C'],GRP=['PPKA','PAP'],WD=['Mg','Sn','Sl','Rb','Km','Jm','Sb'];
 const DEFCAL=()=>({anchor:today().slice(0,8)+'01',hours:{P:'06.00-14.00',S:'14.00-22.00',M:'22.00-06.00'},
-  groups:{PPKA:{pattern:['P','S','M','L','L'],names:[1,2,3,4,5].map(i=>'PPKA '+i)},PAP:{pattern:['P','S','M','L'],names:[1,2,3,4].map(i=>'PAP '+i)}},ov:{}});
+  groups:{PPKA:{pattern:['M','S','P','L','L'],names:[1,2,3,4,5].map(i=>'PPKA '+i)},PAP:{pattern:['M','S','P','L'],names:[1,2,3,4].map(i=>'PAP '+i)}},ov:{}});
 function loadCal(){
   const d=DEFCAL(),s=store.get('kai_dinasan',null);if(!s||typeof s!=='object')return d;
   try{
@@ -337,6 +379,9 @@ function loadCal(){
   return d;
 }
 let cal=loadCal();
+// pindahkan pola bawaan lama ke Malam-Siang-Pagi, mulai tanggal 1 bulan ini
+[['PPKA','P S M L L','M S P L L'],['PAP','P S M L','M S P L']].forEach(([g,lama,baru])=>{if(cal.groups[g].pattern.join(' ')===lama){cal.groups[g].pattern=baru.split(' ');cal.anchor=DEFCAL().anchor}});
+store.set('kai_dinasan',cal);
 const saveCal=()=>store.set('kai_dinasan',cal);
 function calAuto(g,i,d){const p=cal.groups[g].pattern,n=p.length,t=dayNum(d)-dayNum(cal.anchor);return p[(((t+i)%n)+n)%n]}
 const calCode=(g,i,d)=>cal.ov[g+'|'+i+'|'+d]||calAuto(g,i,d);
@@ -360,7 +405,7 @@ function calHTML(edit){
       for(let d=1;d<=dim;d++){
         const dt=ymd(y,m,d),c=calCode(g,i,dt),ov=!!cal.ov[g+'|'+i+'|'+dt];
         if(c==='P'||c==='S'||c==='M')cnt[c]++;else cnt.off++;
-        h+=`<td class="sc s${c}${ov?' ov':''}"${edit?` onclick="cycleCell('${g}',${i},'${dt}')"`:''} title="${esc(nm)}: ${SH[c]}${ov?' (manual)':''}">${c}</td>`;
+        h+=`<td class="sc s${c}"${edit?` onclick="cycleCell('${g}',${i},'${dt}')"`:''} title="${esc(nm)}: ${SH[c]}${ov?' (manual)':''}">${c}</td>`;
       }
       h+=`<td class="cn">${cnt.P}</td><td class="cn">${cnt.S}</td><td class="cn">${cnt.M}</td><td class="cn">${cnt.off}</td></tr>`;
     });
@@ -439,6 +484,6 @@ function toggleNav(force){
 // ---- Init
 toggleNav(!!store.get('kai_navoff',false));
 $('tDate').value=today();$('hDateIn').value=today();
-$('rDate').value=cfg.date||today();$('rSt').value=cfg.station;$('rShift').value=cfg.shift;
+$('rDate').value=today();$('rSt').value=cfg.station;$('rShift').value=cfg.shift;
 $('mMonth').value=curMonthStr();$('cMonth').value=curMonthStr();fillCalForm();
 fillTrains();renderTracks();renderHist();tick();setInterval(tick,1000);

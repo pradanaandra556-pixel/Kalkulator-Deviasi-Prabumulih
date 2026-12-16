@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kalkulator Deviasi & Laporan Dinas KA</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css"></head>
 <body>
 <header><div class="wrap">
@@ -29,10 +30,9 @@
     <select id="selTrain" class="hidden" onchange="fillSched()"></select></div>
    <div class="f"><label>Stasiun</label><select id="selSched" onchange="showSched()"></select></div>
    <div class="f"><label for="tDate">Tanggal KA</label><input type="date" id="tDate" required onchange="pm={};refresh()"></div>
-   <div id="blbBox" class="blb hidden"><label class="chk"><input type="checkbox" id="blbChk" onchange="toggleBlb()"><span><b>Berhenti Luar Biasa (BLB)</b><small>KA langsung (ls) berhenti di stasiun. Isi jam kedatangan dan keberangkatan aktual; deviasi dihitung terhadap jam ls GAPEKA.</small></span></label></div>
+   <div id="blbBox" class="blb hidden"><label class="chk"><input type="checkbox" id="blbChk" onchange="toggleBlb()"><span><b>Berhenti Luar Biasa (BLB)</b></span></label></div>
    <div id="mv"></div>
    <button class="btn w" type="submit">＋ Hitung Deviasi & Tambah ke Laporan</button>
-   <p class="sub" style="margin-top:8px">Isi jam aktual kedatangan dan keberangkatan sekaligus; kosongkan yang belum terjadi. Tanggal Lewat otomatis +1 hari bila lewat tengah malam, bisa diubah manual.</p>
   </form>
  </div>
  <div class="sumP">
@@ -46,7 +46,7 @@
  <div>
   <div class="card" style="padding:0;overflow:hidden">
    <div class="hd" style="padding:14px 16px 10px;margin:0"><div class="bar"><h2>Riwayat Tgl Lewat</h2><input type="date" id="hDateIn" style="width:auto;padding:5px 8px" onchange="renderHist()"></div>
-    <div class="bar"><button class="btn g" style="padding:6px 10px;font-size:12px" onclick="exportCSV()">CSV</button><button class="btn d" style="padding:6px 10px;font-size:12px" onclick="clearDay()">Hapus Hari Ini</button></div></div>
+    <div class="bar"><button class="btn g" style="padding:6px 10px;font-size:12px" onclick="exportCSV()">CSV</button><button class="btn l" onclick="backupRec()">Cadangkan</button><label class="btn l">Pulihkan<input type="file" accept=".json" hidden onchange="restoreRec(event)"></label><button class="btn d" style="padding:6px 10px;font-size:12px" onclick="clearDay()">Hapus Hari Ini</button></div></div>
    <div class="tw"><table><thead><tr><th>KA / Tanggal</th><th>Stasiun</th><th>Gerak</th><th>GAPEKA</th><th>Aktual</th><th>Deviasi</th><th></th></tr></thead><tbody id="hBody"></tbody></table></div>
   </div>
  </div>
@@ -70,6 +70,7 @@
   <textarea id="out" readonly></textarea>
   <div class="acts">
    <button class="btn" onclick="copyRep()">Salin Teks</button>
+   <button class="btn g" onclick="wordRep()">Unduh Word</button>
    <button class="btn s" onclick="printRep()">Cetak / PDF</button>
   </div>
  </div>
@@ -109,7 +110,7 @@
   <div class="bar legend" id="cLegend"></div>
   <div id="cEditNote" class="blb hidden"><b>Mode edit aktif.</b> Klik sel untuk menukar dinas (P → S → M → L → C) dan ubah nama petugas. Tekan “Selesai Edit” bila sudah.</div>
   <div class="cal-w" id="cTable"></div>
-  <p class="sub" style="margin-top:10px">Kalender terkunci agar tidak terpencet; tekan “Edit Dinasan” untuk menukar dinas manual atau mengubah nama petugas. Sel bergaris putus oranye = penyesuaian manual (tukar dinas/cuti). </p>
+  <p class="sub" style="margin-top:10px">Kalender terkunci agar tidak terpencet; tekan “Edit Dinasan” untuk menukar dinas manual atau mengubah nama petugas. </p>
   <div class="acts" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
    <button class="btn g" onclick="calCSV()">Unduh CSV</button>
    <button class="btn" onclick="calCopy()">Salin Teks</button>
@@ -120,8 +121,8 @@
   <div class="hd"><h2>Pengaturan Pola Dinasan</h2><span class="sub">Tersimpan otomatis</span></div>
   <div class="sg">
    <div class="f"><label>Tanggal Mulai Siklus</label><input type="date" id="cAnchor" onchange="calSet()"></div>
-   <div class="f"><label>Pola PPKA (5 petugas)</label><input id="cPatPPKA" onchange="calSet()" placeholder="P S M L L"></div>
-   <div class="f"><label>Pola PAP (4 petugas)</label><input id="cPatPAP" onchange="calSet()" placeholder="P S M L"></div>
+   <div class="f"><label>Pola PPKA (5 petugas)</label><input id="cPatPPKA" onchange="calSet()" placeholder="M S P L L"></div>
+   <div class="f"><label>Pola PAP (4 petugas)</label><input id="cPatPAP" onchange="calSet()" placeholder="M S P L"></div>
   </div>
   <div class="sg">
    <div class="f"><label>Jam Pagi (P)</label><input id="cHrP" onchange="calSet()"></div>
@@ -149,12 +150,14 @@
   <button class="btn" type="submit">Simpan</button>
   <span class="sub"> Nomor KA yang sudah ada: jadwal ditambah/diperbarui.</span>
  </form>
+ <div class="bar" style="margin-top:10px;flex-wrap:wrap"><label class="btn l">Impor JSON<input type="file" accept=".json" hidden onchange="importJSON(event)"></label><button class="btn l" onclick="exportJSON()">Ekspor JSON</button><button class="btn g" onclick="exportPermanen()">Buat gapeka.js permanen</button></div>
  <div class="ml" id="mList"></div>
- <div class="hd" style="border:0;margin:10px 0 0;padding:0"><button class="btn d" onclick="resetMaster()">Reset ke Default</button><span class="sub" id="mCount"></span></div>
+ <div class="hd" style="border:0;margin:10px 0 0;padding:0"><span class="sub" id="mCount"></span></div>
 </div></div>
 <div id="toast" class="hidden"></div>
 <pre id="printArea"></pre>
 <div id="printCal"></div>
 
+<script src="gapeka.js"></script>
 <script src="app.js"></script>
 </body></html>
