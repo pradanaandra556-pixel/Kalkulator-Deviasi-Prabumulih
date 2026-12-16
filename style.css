@@ -170,3 +170,4 @@ main.wrap{padding-bottom:96px}.card{padding:14px}
 .sumP .tile b{font-size:32px}#toast{bottom:90px}
 }
 .grid>*{min-width:0}@media(max-width:899px){.grid{grid-template-columns:minmax(0,1fr)}}
+.sync{margin:10px 0 0;padding:8px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--in);font-size:13px;line-height:1.4}

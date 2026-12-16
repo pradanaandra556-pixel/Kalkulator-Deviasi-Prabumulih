@@ -150,7 +150,8 @@
   <button class="btn" type="submit">Simpan</button>
   <span class="sub"> Nomor KA yang sudah ada: jadwal ditambah/diperbarui.</span>
  </form>
- <div class="bar" style="margin-top:10px;flex-wrap:wrap"><label class="btn l">Impor JSON<input type="file" accept=".json" hidden onchange="importJSON(event)"></label><button class="btn l" onclick="exportJSON()">Ekspor JSON</button><button class="btn g" onclick="exportPermanen()">Buat gapeka.js permanen</button></div>
+ <div class="bar" style="margin-top:10px;flex-wrap:wrap"><label class="btn l">Impor JSON<input type="file" accept=".json" hidden onchange="importJSON(event)"></label><button class="btn l" onclick="exportJSON()">Ekspor JSON</button><button class="btn g" onclick="savePermanen()">☁ Simpan Permanen ke Server</button><button class="btn l" onclick="reloadServer()">⟳ Muat dari Server</button><button class="btn l" onclick="exportPermanen()" title="Cadangan offline (opsional)">Unduh gapeka.js</button></div>
+ <p id="mSync" class="sync hidden"></p>
  <div class="ml" id="mList"></div>
  <div class="hd" style="border:0;margin:10px 0 0;padding:0"><span class="sub" id="mCount"></span></div>
 </div></div>
