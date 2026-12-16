@@ -11,9 +11,15 @@ const MON=['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','S
 const DEFTRACKS=()=>["I","II","III","IV","V"].map(r=>({name:"Jalur "+r,status:"Kosong"}));
 
 let master=store.get('kai_master_gapeka',null);
-// gapeka.js = jadwal permanen; dipakai bila perangkat belum punya data atau file-nya versi baru
+// kai_gapeka_ver = versi data permanen (server / gapeka.js) yang menjadi dasar data di perangkat ini.
+// kai_master_dirty = ada perubahan di perangkat ini yang belum disimpan ke server.
+let gVer=store.get('kai_gapeka_ver',0);
+let mDirty=store.get('kai_master_dirty',null);
+// Perangkat lama (sebelum ada penyimpanan server): anggap datanya belum tersimpan agar tidak tertimpa.
+if(mDirty===null){mDirty=Array.isArray(master)&&master.length>0;store.set('kai_master_dirty',mDirty)}
+// gapeka.js = jadwal permanen cadangan; dipakai bila perangkat belum punya data atau file-nya versi lebih baru
 const PERM=window.GAPEKA;
-if(PERM&&(!Array.isArray(master)||store.get('kai_gapeka_ver',0)!==PERM.ver)){master=PERM.data;store.set('kai_master_gapeka',master);store.set('kai_gapeka_ver',PERM.ver)}
+if(PERM&&Array.isArray(PERM.data)&&(!Array.isArray(master)||(!mDirty&&PERM.ver>gVer))){master=PERM.data;gVer=PERM.ver;store.set('kai_master_gapeka',master);store.set('kai_gapeka_ver',gVer)}
 if(!Array.isArray(master))master=[];
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 let recs=store.get('kai_history_records',[]);
@@ -216,9 +222,10 @@ function sendWA(){window.open('https://api.whatsapp.com/send?text='+encodeURICom
 function printRep(){$('printArea').textContent=$('out').value;window.print()}
 
 // ---- Master
-function openMaster(){renderMaster();$('modal').classList.remove('hidden')}
+function openMaster(){renderMaster();$('modal').classList.remove('hidden');loadServer()}
 function closeMaster(){$('modal').classList.add('hidden')}
-function saveMaster(){store.set('kai_master_gapeka',master);fillTrains(curTrain()&&curTrain().trainNo)}
+function setDirty(v){mDirty=v;store.set('kai_master_dirty',v);renderSync()}
+function saveMaster(){store.set('kai_master_gapeka',master);setDirty(true);fillTrains(curTrain()&&curTrain().trainNo)}
 function renderMaster(){
   const q=$('mSearch').value.toLowerCase();
   const l=master.map((t,i)=>({t,i})).filter(({t})=>!q||t.trainNo.toLowerCase().includes(q)||t.trainName.toLowerCase().includes(q));
@@ -239,9 +246,72 @@ function addMaster(e){
   else master.unshift({trainNo:no,trainName:name,schedules:[{station:st,type:ty,time:tm}]});
   saveMaster();renderMaster();$('nNo').value='';$('nName').value='';$('nTm').value='';$('addF').classList.add('hidden');toast('Master GAPEKA diperbarui');
 }
+// ---- Master GAPEKA di server (Netlify Database) — dibaca sama oleh semua browser & perangkat
+const API_GAPEKA='/api/gapeka';
+let srv={state:'idle',info:null};
+const fmtSaved=t=>t?new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+const sameMaster=a=>JSON.stringify(a)===JSON.stringify(master);
+function renderSync(){
+  const el=$('mSync');if(!el)return;
+  const i=srv.info;let m,c='';
+  if(srv.state==='loading')m='⏳ Memeriksa data di server…';
+  else if(srv.state==='saving')m='⏳ Menyimpan ke server…';
+  else if(srv.state==='error'){m='⚠ Server tidak dapat dihubungi. Memakai data yang tersimpan di perangkat ini'+(mDirty?' (belum tersimpan ke server).':'.');c='wn'}
+  else if(!i)m='';
+  else if(!i.ver){m=master.length?'⚠ Server belum punya Master GAPEKA. Tekan “Simpan Permanen ke Server” agar data ini dipakai semua perangkat.':'Server belum punya Master GAPEKA.';c='wn'}
+  else if(mDirty){m='⚠ Ada perubahan di perangkat ini yang belum disimpan ke server. Data server: '+i.count+' KA, disimpan '+fmtSaved(i.savedAt)+'.';c='wn'}
+  else {m='✅ Tersimpan permanen di server · '+i.count+' KA · disimpan '+fmtSaved(i.savedAt);c='ok'}
+  el.textContent=m;el.className='sync '+c;el.classList.toggle('hidden',!m);
+}
+function adoptServer(r){
+  const keep=curTrain()&&curTrain().trainNo;
+  master=r.data;gVer=r.ver;store.set('kai_master_gapeka',master);store.set('kai_gapeka_ver',gVer);setDirty(false);
+  fillTrains(keep);if(!$('modal').classList.contains('hidden'))renderMaster();
+}
+async function loadServer(){
+  if(srv.state==='loading'||srv.state==='saving')return;
+  srv.state='loading';renderSync();
+  try{
+    const res=await fetch(API_GAPEKA,{cache:'no-store'});if(!res.ok)throw 0;
+    const r=await res.json();srv={state:'ok',info:{ver:r.ver,count:r.count,savedAt:r.savedAt}};
+    if(r.ver&&validMaster(r.data)){
+      if(sameMaster(r.data)){gVer=r.ver;store.set('kai_gapeka_ver',gVer);setDirty(false)}
+      else if(!mDirty&&r.ver>gVer){adoptServer(r);toast('Master GAPEKA diperbarui dari server ('+r.data.length+' KA)')}
+    }
+  }catch(e){srv.state='error'}
+  renderSync();
+}
+async function savePermanen(force){
+  if(!master.length){alert('Master GAPEKA masih kosong.');return}
+  if(srv.state==='saving')return;
+  const prev=srv.state;srv.state='saving';renderSync();
+  try{
+    const res=await fetch(API_GAPEKA,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:master,baseVer:gVer,force:force===true})});
+    const r=await res.json().catch(()=>({}));
+    if(res.status===409){
+      srv={state:'ok',info:{ver:r.ver,count:r.count,savedAt:r.savedAt}};renderSync();
+      if(confirm('Master GAPEKA di server sudah diubah dari perangkat lain ('+r.count+' KA, disimpan '+fmtSaved(r.savedAt)+').\n\nTimpa dengan data di perangkat ini ('+master.length+' KA)?\n\nVersi server sebelumnya tetap tercatat sebagai riwayat.'))return savePermanen(true);
+      return;
+    }
+    if(!res.ok)throw new Error(r.error||'Gagal menyimpan ke server.');
+    gVer=r.ver;store.set('kai_gapeka_ver',gVer);srv={state:'ok',info:r};setDirty(false);
+    toast('Tersimpan permanen di server: '+r.count+' KA');
+  }catch(e){srv.state=prev==='saving'?'error':prev;renderSync();alert('Gagal menyimpan ke server: '+(e&&e.message?e.message:'periksa koneksi internet')+'\nData tetap tersimpan di perangkat ini.')}
+}
+async function reloadServer(){
+  if(mDirty&&master.length&&!confirm('Ganti data di perangkat ini dengan data dari server?\nPerubahan yang belum disimpan ke server akan hilang (gunakan Ekspor JSON dulu bila perlu).'))return;
+  srv.state='loading';renderSync();
+  try{
+    const res=await fetch(API_GAPEKA,{cache:'no-store'});if(!res.ok)throw 0;
+    const r=await res.json();srv={state:'ok',info:{ver:r.ver,count:r.count,savedAt:r.savedAt}};
+    if(!r.ver||!validMaster(r.data)){renderSync();alert('Server belum punya Master GAPEKA.');return}
+    adoptServer(r);renderSync();toast('Data dimuat dari server: '+r.data.length+' KA');
+  }catch(e){srv.state='error';renderSync();alert('Server tidak dapat dihubungi.')}
+}
+// Cadangan offline: unduh gapeka.js (opsional, tidak wajib lagi)
 function exportPermanen(){
   if(!master.length){alert('Master GAPEKA masih kosong.');return}
-  dl('gapeka.js','window.GAPEKA='+JSON.stringify({ver:Date.now(),data:master})+';\n','text/javascript');
+  dl('gapeka.js','window.GAPEKA='+JSON.stringify({ver:mDirty?Date.now():gVer||Date.now(),data:master})+';\n','text/javascript');
 }
 function backupRec(){dl('Riwayat_KA_'+today()+'.json',JSON.stringify(recs),'application/json')}
 function restoreRec(ev){
@@ -487,3 +557,4 @@ $('tDate').value=today();$('hDateIn').value=today();
 $('rDate').value=today();$('rSt').value=cfg.station;$('rShift').value=cfg.shift;
 $('mMonth').value=curMonthStr();$('cMonth').value=curMonthStr();fillCalForm();
 fillTrains();renderTracks();renderHist();tick();setInterval(tick,1000);
+loadServer();
