@@ -44,7 +44,7 @@
   <div class="fd" id="fD"></div>
  </div>
  <div>
-  <div class="card" style="padding:0;overflow:hidden">
+  <div class="card hist" style="padding:0;overflow:hidden">
    <div class="hd" style="padding:14px 16px 10px;margin:0"><div class="bar"><h2>Riwayat Tgl Lewat</h2><input type="date" id="hDateIn" style="width:auto;padding:5px 8px" onchange="renderHist()"></div>
     <div class="bar"><button class="btn g" style="padding:6px 10px;font-size:12px" onclick="exportCSV()">CSV</button><button class="btn l" onclick="backupRec()">Cadangkan</button><label class="btn l">Pulihkan<input type="file" accept=".json" hidden onchange="restoreRec(event)"></label><button class="btn d" style="padding:6px 10px;font-size:12px" onclick="clearDay()">Hapus Hari Ini</button></div></div>
    <div class="tw"><table><thead><tr><th>KA / Tanggal</th><th>Stasiun</th><th>Gerak</th><th>GAPEKA</th><th>Aktual</th><th>Deviasi</th><th></th></tr></thead><tbody id="hBody"></tbody></table></div>
@@ -104,11 +104,14 @@
   <div class="tw"><table class="tdy"><thead><tr><th>Dinas</th><th>PPKA</th><th>PAP</th></tr></thead><tbody id="cToday"></tbody></table></div>
  </div>
  <div class="card">
-  <div class="hd"><h2>Kalender Dinasan <span class="tag">5 PPKA · 4 PAP</span></h2>
+  <div class="hd"><h2>Kalender Dinasan</h2>
    <div class="bar"><button class="btn l" id="cEditBtn" onclick="toggleCalEdit()">🔒 Terkunci · Edit Dinasan</button><button class="btn l" onclick="shiftMonth('cMonth',-1,renderCal)" title="Bulan sebelumnya">‹</button><input type="month" id="cMonth" style="width:auto;padding:6px 8px" onchange="renderCal()"><button class="btn l" onclick="shiftMonth('cMonth',1,renderCal)" title="Bulan berikutnya">›</button></div>
   </div>
   <div class="bar legend" id="cLegend"></div>
-  <div id="cEditNote" class="blb hidden"><b>Mode edit aktif.</b> Klik sel untuk menukar dinas (P → S → M → L → C) dan ubah nama petugas. Tekan “Selesai Edit” bila sudah.</div>
+  <div id="cEditNote" class="blb hidden"><b>Mode edit aktif.</b> Klik sel untuk menukar dinas (P → S → M → L → C) dan ubah nama petugas. Tekan “Selesai Edit” bila sudah.
+   <div class="sg" style="margin-top:10px"><input id="sfName" placeholder="Nama karyawan"><input id="sfPos" list="posList" placeholder="Posisi (PPKA, PAP, atau baru)"><input id="sfPat" placeholder="Pola, mis. P S M L (opsional)"></div><datalist id="posList"></datalist>
+   <button class="btn" type="button" onclick="addStaff()" style="margin-top:8px">＋ Tambah Karyawan</button>
+  </div>
   <div class="cal-w" id="cTable"></div>
   <p class="sub" style="margin-top:10px">Kalender terkunci agar tidak terpencet; tekan “Edit Dinasan” untuk menukar dinas manual atau mengubah nama petugas. </p>
   <div class="acts" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
@@ -160,4 +163,7 @@
 
 <script src="gapeka.js"></script>
 <script src="app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.6/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
 </body></html>

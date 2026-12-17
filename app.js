@@ -237,7 +237,7 @@ function addMaster(e){
   let t=master.find(x=>x.trainNo.toLowerCase()===no.toLowerCase());
   if(t){const s=t.schedules.find(x=>x.station.toLowerCase()===st.toLowerCase()&&x.type===ty);if(s)s.time=tm;else t.schedules.push({station:st,type:ty,time:tm})}
   else master.unshift({trainNo:no,trainName:name,schedules:[{station:st,type:ty,time:tm}]});
-  saveMaster();renderMaster();$('nNo').value='';$('nName').value='';$('nTm').value='';$('addF').classList.add('hidden');toast('Master GAPEKA diperbarui');
+  saveMaster();renderMaster();$('nNo').value='';$('nName').value='';$('nTm').value='';$('addF').classList.add('hidden');toast('Diproses, lihat status simpan');
 }
 function exportPermanen(){
   if(!master.length){alert('Master GAPEKA masih kosong.');return}
@@ -283,7 +283,7 @@ function validMaster(a){return Array.isArray(a)&&a.length&&a.every(t=>t&&typeof 
 function importJSON(ev){
   const f=ev.target.files[0];if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{try{const p=JSON.parse(r.result);if(!validMaster(p))throw new Error('Setiap KA wajib punya trainNo, trainName, dan schedules (station, type ls/dat/ber, time HH:MM).');master=p;saveMaster();renderMaster();toast('Impor berhasil: '+p.length+' KA')}catch(err){alert('Gagal impor: '+err.message)}ev.target.value=''};
+  r.onload=()=>{try{const p=JSON.parse(r.result);if(!validMaster(p))throw new Error('Setiap KA wajib punya trainNo, trainName, dan schedules (station, type ls/dat/ber, time HH:MM).');master=p;saveMaster();renderMaster();toast('File dibaca: '+p.length+' KA, lihat status simpan')}catch(err){alert('Gagal impor: '+err.message)}ev.target.value=''};
   r.readAsText(f);
 }
 
@@ -363,7 +363,7 @@ const rekapCopy=()=>copyText(rekapText(),'Rekap bulanan disalin');
 function rekapPrint(){document.body.classList.remove('pc');$('printArea').textContent=rekapText();window.print()}
 
 // ---- Kalender Dinasan (5 PPKA, 4 PAP)
-const SH={P:'Pagi',S:'Siang',M:'Malam',L:'Libur',C:'Cuti'},SHCYC=['P','S','M','L','C'],GRP=['PPKA','PAP'],WD=['Mg','Sn','Sl','Rb','Km','Jm','Sb'];
+const SH={P:'Pagi',S:'Siang',M:'Malam',L:'Libur',C:'Cuti'},SHCYC=['P','S','M','L','C'],WD=['Mg','Sn','Sl','Rb','Km','Jm','Sb'];
 const DEFCAL=()=>({anchor:today().slice(0,8)+'01',hours:{P:'06.00-14.00',S:'14.00-22.00',M:'22.00-06.00'},
   groups:{PPKA:{pattern:['M','S','P','L','L'],names:[1,2,3,4,5].map(i=>'PPKA '+i)},PAP:{pattern:['M','S','P','L'],names:[1,2,3,4].map(i=>'PAP '+i)}},ov:{}});
 function loadCal(){
@@ -371,9 +371,7 @@ function loadCal(){
   try{
     if(/^\d{4}-\d{2}-\d{2}$/.test(s.anchor))d.anchor=s.anchor;
     ['P','S','M'].forEach(k=>{if(s.hours&&typeof s.hours[k]==='string')d.hours[k]=s.hours[k]});
-    GRP.forEach(g=>{const sg=s.groups&&s.groups[g];if(!sg)return;
-      if(Array.isArray(sg.pattern)&&sg.pattern.length&&sg.pattern.every(c=>SH[c]))d.groups[g].pattern=sg.pattern;
-      if(Array.isArray(sg.names))d.groups[g].names=d.groups[g].names.map((n,i)=>String(sg.names[i]||n))});
+    Object.entries(s.groups||{}).forEach(([g,sg])=>{if(sg&&Array.isArray(sg.pattern)&&sg.pattern.length&&sg.pattern.every(c=>SH[c])&&Array.isArray(sg.names))d.groups[g]={...sg,names:sg.names.map(String)}});
     if(s.ov&&typeof s.ov==='object')Object.keys(s.ov).forEach(k=>{if(SH[s.ov[k]])d.ov[k]=s.ov[k]});
   }catch(e){}
   return d;
@@ -382,8 +380,9 @@ let cal=loadCal();
 // pindahkan pola bawaan lama ke Malam-Siang-Pagi, mulai tanggal 1 bulan ini
 [['PPKA','P S M L L','M S P L L'],['PAP','P S M L','M S P L']].forEach(([g,lama,baru])=>{if(cal.groups[g].pattern.join(' ')===lama){cal.groups[g].pattern=baru.split(' ');cal.anchor=DEFCAL().anchor}});
 store.set('kai_dinasan',cal);
-const saveCal=()=>store.set('kai_dinasan',cal);
-function calAuto(g,i,d){const p=cal.groups[g].pattern,n=p.length,t=dayNum(d)-dayNum(cal.anchor);return p[(((t+i)%n)+n)%n]}
+let saveCal=()=>store.set('kai_dinasan',cal);
+function calAuto(g,i,d){const p=cal.groups[g].pattern,n=p.length,t=dayNum(d)-dayNum(cal.anchor);const k=t+(cal.groups[g].off?.[i]??i);return p[((k%n)+n)%n]}
+const grp=()=>{const o=g=>cal.groups[g].order??['PPKA','PAP'].indexOf(g);return Object.keys(cal.groups).sort((a,b)=>o(a)-o(b))};
 const calCode=(g,i,d)=>cal.ov[g+'|'+i+'|'+d]||calAuto(g,i,d);
 function cycleCell(g,i,d){
   const k=g+'|'+i+'|'+d,nx=SHCYC[(SHCYC.indexOf(calCode(g,i,d))+1)%SHCYC.length];
@@ -396,12 +395,12 @@ function calHTML(edit){
   let h=`<table class="cal${edit?' ed':''}"><thead><tr><th class="nm">Petugas</th>`;
   for(let d=1;d<=dim;d++){const w=new Date(y,m-1,d).getDay();h+=`<th class="${w===0||w===6?'we':''}${ymd(y,m,d)===td?' tdy':''}">${d}<br><span style="font-weight:400">${WD[w]}</span></th>`}
   h+='<th>P</th><th>S</th><th>M</th><th>Libur</th></tr></thead><tbody>';
-  GRP.forEach(g=>{
+  grp().forEach(g=>{
     const names=cal.groups[g].names;
     h+=`<tr><td class="gh" colspan="${dim+5}">${g} · ${names.length} petugas</td></tr>`;
     names.forEach((nm,i)=>{
       const cnt={P:0,S:0,M:0,off:0};
-      h+=`<tr><td class="nm">${edit?`<input class="nmi" value="${esc(nm)}" onchange="setName('${g}',${i},this.value)">`:esc(nm)}</td>`;
+      h+=`<tr><td class="nm">${edit?`<input class="nmi" value="${esc(nm)}" onchange="setName('${g}',${i},this.value)"> <button class="x" title="Hapus karyawan" onclick="delStaff('${g}',${i})">✕</button>`:esc(nm)}</td>`;
       for(let d=1;d<=dim;d++){
         const dt=ymd(y,m,d),c=calCode(g,i,dt),ov=!!cal.ov[g+'|'+i+'|'+dt];
         if(c==='P'||c==='S'||c==='M')cnt[c]++;else cnt.off++;
@@ -409,12 +408,12 @@ function calHTML(edit){
       }
       h+=`<td class="cn">${cnt.P}</td><td class="cn">${cnt.S}</td><td class="cn">${cnt.M}</td><td class="cn">${cnt.off}</td></tr>`;
     });
-    h+=`<tr><td class="nm" style="font-weight:400;color:var(--mut)">Cakupan ${g}</td>`;
+    if(g==='PPKA'||g==='PAP'){h+=`<tr><td class="nm" style="font-weight:400;color:var(--mut)">Cakupan ${g}</td>`;
     for(let d=1;d<=dim;d++){
       const dt=ymd(y,m,d),miss=['P','S','M'].filter(s=>!names.some((_,i)=>calCode(g,i,dt)===s));
       h+=miss.length?`<td class="cw" title="Kosong: ${miss.map(s=>SH[s]).join(', ')}">⚠</td>`:'<td class="cok">✓</td>';
     }
-    h+='<td colspan="4"></td></tr>';
+    h+='<td colspan="4"></td></tr>';}
   });
   return h+'</tbody></table>';
 }
@@ -430,9 +429,31 @@ function renderCal(){
 function renderCalToday(){
   const d=today(),[y,m,dd]=d.split('-').map(Number);
   $('cTodayLbl').textContent=DAYS[new Date(y,m-1,dd).getDay()]+', '+dd+' '+MON[m-1]+' '+y;
-  const who=(g,s)=>cal.groups[g].names.filter((_,i)=>calCode(g,i,d)===s).map(esc).join(', ')||'<span class="sub">—</span>';
-  $('cToday').innerHTML=['P','S','M'].map(s=>`<tr><td><span class="chip s${s}">${s}</span> <b>${SH[s]}</b><div class="sub">${esc(cal.hours[s]||'')}</div></td><td>${who('PPKA',s)}</td><td>${who('PAP',s)}</td></tr>`).join('')
-   +`<tr><td><span class="chip sL">L</span> <b>Libur / Cuti</b></td>`+GRP.map(g=>`<td>${cal.groups[g].names.filter((_,i)=>{const c=calCode(g,i,d);return c==='L'||c==='C'}).map(esc).join(', ')||'<span class="sub">—</span>'}</td>`).join('')+'</tr>';
+  const who=(g,codes)=>cal.groups[g].names.filter((_,i)=>codes.includes(calCode(g,i,d))).map(esc).join(', ')||'<span class="sub">—</span>';
+  $('cToday').closest('table').tHead.innerHTML='<tr><th>Dinas</th>'+grp().map(g=>'<th>'+esc(g)+'</th>').join('')+'</tr>';
+  $('cToday').innerHTML=['P','S','M'].map(s=>`<tr><td><span class="chip s${s}">${s}</span> <b>${SH[s]}</b><div class="sub">${esc(cal.hours[s]||'')}</div></td>`+grp().map(g=>`<td>${who(g,[s])}</td>`).join('')+'</tr>').join('')
+   +'<tr><td><span class="chip sL">L</span> <b>Libur / Cuti</b></td>'+grp().map(g=>`<td>${who(g,['L','C'])}</td>`).join('')+'</tr>';
+  $('posList').innerHTML=grp().map(g=>`<option value="${esc(g)}">`).join('');
+}
+function addStaff(){
+  const nm=$('sfName').value.trim(),g=$('sfPos').value.toUpperCase().replace(/[^\p{L}\p{N} .-]/gu,'').trim(),pat=parsePat($('sfPat').value);
+  if(!nm||!g){toast('Isi nama dan posisi');return}
+  if(!pat.every(c=>SH[c])){toast('Pola hanya boleh P S M L C');return}
+  const has=Object.hasOwn(cal.groups,g);
+  if(!has)cal.groups[g]={pattern:pat.length?pat:['M','S','P','L'],names:[],order:grp().length};
+  const x=cal.groups[g];x.off=x.names.map((_,i)=>x.off?.[i]??i);
+  x.off.push(x.off.length?Math.max(...x.off)+1:0);x.names.push(nm);
+  if(has&&pat.length)x.pattern=pat;
+  $('sfName').value='';$('sfPat').value='';saveCal();fillCalForm();renderCal();
+}
+function delStaff(g,i){
+  const x=cal.groups[g];if(!confirm('Hapus '+x.names[i]+' dari '+g+'?'))return;
+  x.off=x.names.map((_,k)=>x.off?.[k]??k);x.off.splice(i,1);x.names.splice(i,1);
+  const ov={};
+  Object.entries(cal.ov).forEach(([key,c])=>{const[a,n,d]=key.split('|');if(a!==g)ov[key]=c;else if(+n!==i)ov[g+'|'+(+n>i?n-1:+n)+'|'+d]=c});
+  cal.ov=ov;
+  if(!x.names.length&&g!=='PPKA'&&g!=='PAP')delete cal.groups[g];
+  saveCal();renderCal();
 }
 function fillCalForm(){
   $('cAnchor').value=cal.anchor;$('cPatPPKA').value=cal.groups.PPKA.pattern.join(' ');$('cPatPAP').value=cal.groups.PAP.pattern.join(' ');
@@ -441,7 +462,7 @@ function fillCalForm(){
 const parsePat=v=>v.toUpperCase().split(/[\s,;\-]+/).filter(Boolean);
 function calSet(){
   const a=$('cAnchor').value;if(a)cal.anchor=a;
-  GRP.forEach(g=>{const p=parsePat($('cPat'+g).value);if(p.length&&p.every(c=>SH[c]))cal.groups[g].pattern=p;else toast('Pola '+g+' tidak valid, gunakan kode P S M L C')});
+  ['PPKA','PAP'].forEach(g=>{const p=parsePat($('cPat'+g).value);if(p.length&&p.every(c=>SH[c]))cal.groups[g].pattern=p;else toast('Pola '+g+' tidak valid, gunakan kode P S M L C')});
   ['P','S','M'].forEach(k=>cal.hours[k]=$('cHr'+k).value.trim());
   saveCal();fillCalForm();renderCal();
 }
@@ -450,7 +471,7 @@ function calReset(){if(confirm('Reset kalender ke pola default (termasuk nama pe
 function calCSV(){
   const ym=$('cMonth').value||curMonthStr(),[y,m]=ym.split('-').map(Number),dim=new Date(y,m,0).getDate();
   let c=['Grup','Petugas'].concat(Array.from({length:dim},(_,i)=>i+1)).map(csvQ).join(',')+'\n';
-  GRP.forEach(g=>cal.groups[g].names.forEach((nm,i)=>{c+=[g,nm].concat(Array.from({length:dim},(_,k)=>calCode(g,i,ymd(y,m,k+1)))).map(csvQ).join(',')+'\n'}));
+  grp().forEach(g=>cal.groups[g].names.forEach((nm,i)=>{c+=[g,nm].concat(Array.from({length:dim},(_,k)=>calCode(g,i,ymd(y,m,k+1)))).map(csvQ).join(',')+'\n'}));
   dl('Dinasan_'+ym+'.csv',c,'text/csv;charset=utf-8');
 }
 function calText(){
@@ -459,8 +480,8 @@ function calText(){
   for(let d=1;d<=dim;d++){
     const dt=ymd(y,m,d),w=new Date(y,m-1,d).getDay();
     const part=g=>['P','S','M'].map(s=>s+' '+(cal.groups[g].names.filter((_,i)=>calCode(g,i,dt)===s).join('/')||'-')).join(', ');
-    const off=GRP.flatMap(g=>cal.groups[g].names.filter((_,i)=>{const c=calCode(g,i,dt);return c==='L'||c==='C'}));
-    t+=`${String(d).padStart(2,'0')} ${WD[w]} | PPKA: ${part('PPKA')} | PAP: ${part('PAP')}${off.length?' | Libur: '+off.join(', '):''}\n`;
+    const off=grp().flatMap(g=>cal.groups[g].names.filter((_,i)=>{const c=calCode(g,i,dt);return c==='L'||c==='C'}));
+    t+=`${String(d).padStart(2,'0')} ${WD[w]} | ${grp().map(g=>g+': '+part(g)).join(' | ')}${off.length?' | Libur: '+off.join(', '):''}\n`;
   }
   return t.trim();
 }
