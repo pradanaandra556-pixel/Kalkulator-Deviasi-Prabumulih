@@ -237,7 +237,7 @@ function addMaster(e){
   let t=master.find(x=>x.trainNo.toLowerCase()===no.toLowerCase());
   if(t){const s=t.schedules.find(x=>x.station.toLowerCase()===st.toLowerCase()&&x.type===ty);if(s)s.time=tm;else t.schedules.push({station:st,type:ty,time:tm})}
   else master.unshift({trainNo:no,trainName:name,schedules:[{station:st,type:ty,time:tm}]});
-  saveMaster();renderMaster();$('nNo').value='';$('nName').value='';$('nTm').value='';$('addF').classList.add('hidden');toast('Diproses, lihat status simpan');
+  saveMaster();renderMaster();$('nNo').value='';$('nName').value='';$('nTm').value='';$('addF').classList.add('hidden');toast('Tersimpan');
 }
 function exportPermanen(){
   if(!master.length){alert('Master GAPEKA masih kosong.');return}
@@ -283,7 +283,7 @@ function validMaster(a){return Array.isArray(a)&&a.length&&a.every(t=>t&&typeof 
 function importJSON(ev){
   const f=ev.target.files[0];if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{try{const p=JSON.parse(r.result);if(!validMaster(p))throw new Error('Setiap KA wajib punya trainNo, trainName, dan schedules (station, type ls/dat/ber, time HH:MM).');master=p;saveMaster();renderMaster();toast('File dibaca: '+p.length+' KA, lihat status simpan')}catch(err){alert('Gagal impor: '+err.message)}ev.target.value=''};
+  r.onload=()=>{try{const p=JSON.parse(r.result);if(!validMaster(p))throw new Error('Setiap KA wajib punya trainNo, trainName, dan schedules (station, type ls/dat/ber, time HH:MM).');master=p;saveMaster();renderMaster();toast('File dibaca: '+p.length+' KA tersimpan')}catch(err){alert('Gagal impor: '+err.message)}ev.target.value=''};
   r.readAsText(f);
 }
 
