@@ -1,1 +1,29 @@
-
+const PK={master_gapeka:'train_no',kalender_config:'id',kalender_override:'key'};
+const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort()):x);
+const json=(b,status=200)=>Response.json(b,{status,headers:{'cache-control':'no-store'}});
+const valid=o=>o&&Object.hasOwn(PK,o.t)&&o.row&&String(o.row[PK[o.t]]??'')&&(o.del||o.t!=='master_gapeka'||(typeof o.row.train_name==='string'&&Array.isArray(o.row.schedules)&&o.row.schedules.every(s=>s&&typeof s.station==='string'&&['ls','dat','ber'].includes(s.type)&&/^\d{2}:\d{2}$/.test(s.time))));
+export async function onRequestGet({env}){
+  const {results}=await env.DB.prepare('SELECT t,data,deleted FROM rows').all();
+  const rows={master_gapeka:[],kalender_config:[],kalender_override:[]},init={m:false,c:false};
+  for(const r of results){init[r.t==='master_gapeka'?'m':'c']=true;if(!r.deleted)rows[r.t].push(JSON.parse(r.data))}
+  return json({rows,init});
+}
+export async function onRequestPost({request,env}){
+  if(!env.EDIT_PASSWORD||decodeURIComponent(request.headers.get('x-key')||'')!==env.EDIT_PASSWORD)return json({error:'Kata sandi salah'},401);
+  const text=await request.text();
+  if(text.length>2e6)return json({error:'Data terlalu besar'},413);
+  let ops;try{ops=JSON.parse(text).ops}catch{}
+  if(!Array.isArray(ops)||ops.length>20||!ops.every(valid))return json({error:'Data tidak valid'},400);
+  const writes=[];
+  for(const o of ops){
+    const k=String(o.row[PK[o.t]]).toLowerCase();
+    const cur=await env.DB.prepare('SELECT data,deleted FROM rows WHERE t=? AND k=?').bind(o.t,k).first();
+    const now=cur&&!cur.deleted?canon(JSON.parse(cur.data)):null;
+    if(now===(o.del?null:canon(o.row)))continue;
+    if(now!==(o.base?canon(o.base):null))return json({error:'conflict',key:k},409);
+    if(cur)writes.push(env.DB.prepare('INSERT INTO history(t,k,data,deleted) VALUES(?,?,?,?)').bind(o.t,k,cur.data,cur.deleted));
+    writes.push(env.DB.prepare('INSERT INTO rows(t,k,data,deleted) VALUES(?,?,?,?) ON CONFLICT(t,k) DO UPDATE SET data=excluded.data,deleted=excluded.deleted').bind(o.t,k,JSON.stringify(o.row),o.del?1:0));
+  }
+  if(writes.length)await env.DB.batch(writes);
+  return json({ok:true});
+}
