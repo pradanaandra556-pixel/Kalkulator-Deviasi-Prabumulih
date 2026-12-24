@@ -186,7 +186,8 @@ function buildReport(){
   $('rDay').textContent=f.day;
   const list=dayRecs(dv).slice().sort((a,b)=>a.id-b.id),g={};
   list.forEach(r=>(g[r.trainNo+'|'+r.trainDate]=g[r.trainNo+'|'+r.trainDate]||[]).push(r));
-  const keys=Object.keys(g);
+  const first=k=>g[k].map(e=>e.actualTime).sort()[0];
+  const keys=Object.keys(g).sort((a,b)=>first(a).localeCompare(first(b)));
   $('bRep').textContent=list.length;updateFooter();
   const lines=keys.length?keys.map((k,i)=>{
     const ev=g[k].slice().sort((a,b)=>RANK[a.type]-RANK[b.type]);
@@ -338,8 +339,6 @@ function buildRekap(){
     return `<tr><td><b>${String(dd).padStart(2,'0')}</b> <span class="sub">${wd}</span></td><td>${o.n}</td><td>${o.ok}</td><td>${o.n-o.ok}</td><td>${(o.ok/o.n*100).toFixed(0)}%</td><td class="mono">${f1(o.sum/o.n)}</td><td><span class="pill ${devCls(o.mx)}">${fmt(o.mx)}</span></td></tr>`;
   }).join('')+`<tr class="tot"><td>Total</td><td>${R.n}</td><td>${R.ok}</td><td>${R.late}</td><td>${R.pct.toFixed(0)}%</td><td class="mono">${f1(R.avg)}</td><td><span class="pill ${devCls(R.mx)}">${fmt(R.mx)}</span></td></tr>`
   :`<tr><td colspan="7" class="empty">Belum ada data untuk ${monthLabel(R.ym)}.</td></tr>`;
-  $('rkKa').innerHTML=R.ka.length?R.ka.map(o=>`<tr><td><b>${esc(o.no)}</b><div class="sub">${esc(o.name)}</div></td><td>${o.n}</td><td>${o.ok}</td><td>${o.n-o.ok}</td><td>${(o.ok/o.n*100).toFixed(0)}%</td><td class="mono">${f1(o.sum/o.n)}</td><td><span class="pill ${devCls(o.mx)}">${fmt(o.mx)}</span></td></tr>`).join('')
-  :`<tr><td colspan="7" class="empty">Belum ada data untuk ${monthLabel(R.ym)}.</td></tr>`;
 }
 function rekapText(){
   const R=rekapData(),[y,m]=R.ym.split('-').map(Number);
@@ -347,16 +346,12 @@ function rekapText(){
   t+=`Total KA            : ${R.n}\nTepat waktu (≤2 mnt): ${R.ok}\nTerlambat (>2 mnt)  : ${R.late}\nKetepatan waktu     : ${R.n?R.pct.toFixed(1)+'%':'-'}\nRata-rata deviasi   : ${R.n?f1(R.avg)+' mnt':'-'}\nDeviasi terbesar    : ${R.n?fmt(R.mx)+' mnt':'-'}\n\nRincian per tanggal\n`;
   const days=Object.keys(R.day).sort();
   t+=days.length?days.map(d=>{const o=R.day[d];return `${d.slice(8)}/${String(m).padStart(2,'0')} : ${o.n} KA, tepat ${o.ok}, terlambat ${o.n-o.ok}, maks ${fmt(o.mx)}`}).join('\n'):'(Belum ada data)';
-  t+='\n\nRincian per KA\n';
-  t+=R.ka.length?R.ka.map(o=>`KA ${o.no} ${o.name} : ${o.n}x, tepat ${o.ok}, terlambat ${o.n-o.ok}, rata² ${f1(o.sum/o.n)}`).join('\n'):'(Belum ada data)';
   return t;
 }
 function rekapCSV(){
   const R=rekapData();if(!R.n){alert('Tidak ada data pada bulan ini.');return}
   let c='Tanggal,KA,Tepat,Terlambat,Ketepatan %,Rata-rata Deviasi,Maks Deviasi\n';
   Object.keys(R.day).sort().forEach(d=>{const o=R.day[d];c+=[d,o.n,o.ok,o.n-o.ok,(o.ok/o.n*100).toFixed(1),f1(o.sum/o.n),fmt(o.mx)].map(csvQ).join(',')+'\n'});
-  c+='\nNo KA,Nama KA,Frekuensi,Tepat,Terlambat,Ketepatan %,Rata-rata Deviasi,Maks Deviasi\n';
-  R.ka.forEach(o=>{c+=[o.no,o.name,o.n,o.ok,o.n-o.ok,(o.ok/o.n*100).toFixed(1),f1(o.sum/o.n),fmt(o.mx)].map(csvQ).join(',')+'\n'});
   dl('Rekap_Bulanan_KA_'+R.ym+'.csv',c,'text/csv;charset=utf-8');
 }
 const rekapCopy=()=>copyText(rekapText(),'Rekap bulanan disalin');

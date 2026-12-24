@@ -174,3 +174,5 @@ main.wrap{padding-bottom:96px}.card{padding:14px}
 @media screen{.hist{display:flex;flex-direction:column;max-height:75vh;max-height:75dvh}
 .hist>.hd{flex:none}.hist>.tw{flex:1;min-height:0;overflow:auto}.hist thead th{position:sticky;top:0;z-index:2;background:var(--card)}}
 @media screen and (min-width:900px){.hist{position:sticky;top:12px;max-height:calc(100vh - 24px)}}
+
+@media screen and (max-width:899px){.hist{max-height:65vh;max-height:65dvh}}
