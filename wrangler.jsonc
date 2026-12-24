@@ -1,0 +1,9 @@
+{
+  "name": "kalkulator-deviasi-prabumulih",
+  "main": "_worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": ".", "binding": "ASSETS" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "deviasi", "database_id": "9393fc07-04e8-4139-94c5-5f9e90c6bc68" }
+  ]
+}
