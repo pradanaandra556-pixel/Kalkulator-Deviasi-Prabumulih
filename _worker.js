@@ -4,10 +4,15 @@ const rec=r=>Number.isFinite(r.id)&&['ls','dat','ber'].includes(r.type)&&/^\d{2}
 const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort()):x);
 const json=(b,status=200)=>Response.json(b,{status,headers:{'cache-control':'no-store'}});
 const valid=o=>o&&Object.hasOwn(PK,o.t)&&o.row&&String(o.row[PK[o.t]]??'')&&(o.del||(o.t==='riwayat'?rec(o.row):o.t!=='master_gapeka'||(typeof o.row.train_name==='string'&&Array.isArray(o.row.schedules)&&o.row.schedules.every(s=>s&&typeof s.station==='string'&&['ls','dat','ber'].includes(s.type)&&/^\d{2}:\d{2}$/.test(s.time)))));
+// Simpanan di memori: selama versi data sama, cek rutin hanya membaca 1 baris
+let simpanan=null;
 async function onRequestGet({env}){
-  const {results}=await env.DB.prepare('SELECT t,data,deleted FROM rows').all();
+  const ver=(await env.DB.prepare("SELECT data FROM rows WHERE t='meta' AND k='ver'").first())?.data;
+  if(ver&&simpanan?.ver===ver)return json(simpanan.isi);
+  const {results}=await env.DB.prepare('SELECT t,data,deleted FROM rows WHERE t<>\'meta\'').all();
   const rows={master_gapeka:[],kalender_config:[],kalender_override:[],riwayat:[],laporan:[]},init={m:false,c:false};
   for(const r of results){if(!bebas(r.t))init[r.t==='master_gapeka'?'m':'c']=true;if(!r.deleted)rows[r.t].push(JSON.parse(r.data))}
+  if(ver)simpanan={ver,isi:{rows,init}};
   return json({rows,init});
 }
 async function onRequestPost({request,env}){
@@ -26,7 +31,7 @@ async function onRequestPost({request,env}){
     if(cur)writes.push(env.DB.prepare('INSERT INTO history(t,k,data,deleted) VALUES(?,?,?,?)').bind(o.t,k,cur.data,cur.deleted));
     writes.push(env.DB.prepare('INSERT INTO rows(t,k,data,deleted) VALUES(?,?,?,?) ON CONFLICT(t,k) DO UPDATE SET data=excluded.data,deleted=excluded.deleted').bind(o.t,k,JSON.stringify(o.row),o.del?1:0));
   }
-  if(writes.length)await env.DB.batch(writes);
+  if(writes.length){writes.push(env.DB.prepare("INSERT INTO rows(t,k,data,deleted) VALUES('meta','ver',?,0) ON CONFLICT(t,k) DO UPDATE SET data=excluded.data").bind(crypto.randomUUID()));await env.DB.batch(writes)}
   return json({ok:true});
 }
 export default{

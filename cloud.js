@@ -125,6 +125,6 @@ $('oldBk').onchange=async e=>{
 let timer;const soon=()=>{clearTimeout(timer);timer=setTimeout(pull,400)};
 addEventListener('online',soon);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)soon()});
-setInterval(pull,30000);
+setInterval(()=>{if(!document.hidden)pull()},120000);
 label();pull();
 })();

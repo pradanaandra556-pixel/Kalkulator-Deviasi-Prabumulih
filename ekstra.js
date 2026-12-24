@@ -50,7 +50,10 @@ async function sync(){
     }
   }catch(e){console.warn('sinkron riwayat',e)}finally{busy=false}
 }
-setInterval(sync,8000);
+// Hemat kuota: cek server tiap 60 detik saat halaman dilihat; perubahan di perangkat ini dikirim dalam 5 detik
+const tanda=()=>canon([recs,tracks,cfg.station,cfg.shift]);let terakhir=tanda();
+setInterval(()=>{const t=tanda();if(t!==terakhir){terakhir=t;sync()}},5000);
+setInterval(()=>{if(!document.hidden)sync()},60000);
 addEventListener('online',sync);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 sync();
