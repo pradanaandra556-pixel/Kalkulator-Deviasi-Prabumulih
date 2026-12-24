@@ -1,0 +1,57 @@
+// Sinkron riwayat KA, status jalur, dan header laporan (gabung tiga arah: tidak menimpa data yang belum terkirim)
+(()=>{
+const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort()):x);
+let seen=store.get('kai_seen2',{}),busy=false;
+const simpan=()=>store.set('kai_seen2',seen);
+const local=()=>{
+  const m=new Map(recs.map(r=>['riwayat|'+r.id,{t:'riwayat',row:r}]));
+  if(store.get('kai_tracks',null))m.set('laporan|tracks',{t:'laporan',row:{id:'tracks',v:tracks}});
+  if(store.get('kai_cfg',null))m.set('laporan|cfg',{t:'laporan',row:{id:'cfg',v:{station:cfg.station,shift:cfg.shift}}});
+  return m;
+};
+async function api(key,body){
+  const r=await fetch('/api/sync',{method:body?'POST':'GET',cache:'no-store',headers:{'x-key':encodeURIComponent(key),'content-type':'application/json'},body:body&&JSON.stringify(body)});
+  if(!r.ok)throw Error(r.status);return r.json();
+}
+async function sync(){
+  if(busy)return;busy=true;
+  try{
+    const d=await api(''),key=store.get('kai_key','');
+    if(!d.rows.riwayat)return;
+    const server=new Map();['riwayat','laporan'].forEach(t=>d.rows[t].forEach(row=>server.set(t+'|'+row.id,{t,row})));
+    const mine=local(),ops=[];let ubah=false;
+    for(const k of new Set([...server.keys(),...mine.keys(),...Object.keys(seen)])){
+      const a=mine.get(k),b=server.get(k),s=seen[k],av=a&&canon(a.row),bv=b&&canon(b.row);
+      if(av===bv){if(av)seen[k]=av;else delete seen[k];continue}
+      const diubahDiSini=s!==undefined?av!==s:!b;
+      if(diubahDiSini){
+        if(a)ops.push({k,t:a.t,row:a.row});
+        else if(b)ops.push({k,t:b.t,row:b.row,del:true});
+        else delete seen[k];
+      }else{
+        const [t,id]=k.split('|');ubah=true;
+        if(t==='riwayat'){recs=recs.filter(r=>String(r.id)!==id);if(b)recs.push(b.row)}
+        else if(id==='tracks'&&b){tracks=b.row.v;store.set('kai_tracks',tracks)}
+        else if(id==='cfg'&&b){cfg={...cfg,...b.row.v};store.set('kai_cfg',cfg);$('rSt').value=cfg.station;$('rShift').value=cfg.shift}
+        if(b)seen[k]=bv;else delete seen[k];
+      }
+    }
+    if(ubah){
+      // KA, tanggal, gerak, dan stasiun yang sama dari dua perangkat: pakai yang terbaru
+      const ada=new Set();
+      recs=recs.sort((a,b)=>b.id-a.id).filter(r=>{const k=[r.trainNo,r.trainDate,r.type,r.station].join('|');return ada.has(k)?false:ada.add(k)});
+      store.set('kai_history_records',recs);renderTracks();renderHist();
+    }
+    simpan();
+    if(key)for(let i=0;i<ops.length;i+=20){
+      const b=ops.slice(i,i+20);
+      await api(key,{ops:b.map(({k,...o})=>o)});
+      b.forEach(o=>{if(o.del)delete seen[o.k];else seen[o.k]=canon(o.row)});simpan();
+    }
+  }catch(e){console.warn('sinkron riwayat',e)}finally{busy=false}
+}
+setInterval(sync,8000);
+addEventListener('online',sync);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+sync();
+})();
