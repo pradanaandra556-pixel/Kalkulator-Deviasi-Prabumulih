@@ -1,0 +1,80 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Alat Data GAPEKA</title>
+<style>body{font:15px system-ui;max-width:720px;margin:auto;padding:16px}button,input,select{font:inherit;margin:4px 0;padding:6px}pre{white-space:pre-wrap;border:1px solid #999;padding:8px}</style>
+<h2>Alat Data GAPEKA</h2>
+<p>1. Pilih <b>semua</b> file ekspor lama sekaligus (backup perangkat, respons /api/gapeka, tabel Supabase CSV/JSON, Ekspor JSON, gapeka.js).</p>
+<input id="f" type="file" multiple accept=".json,.csv,.js,.txt">
+<div id="konflik"></div><pre id="lap">Belum ada file.</pre>
+<button id="unduh" disabled>Unduh hasil gabungan (JSON, CSV, laporan)</button>
+<p>2. Setelah dipulihkan di aplikasi: pilih lagi file yang sama di atas, lalu</p><button id="cocok">Cocokkan dengan database</button>
+<p>3. Cadangan kapan saja</p><button id="db">Unduh isi database (JSON, CSV)</button>
+<script>
+const $=i=>document.getElementById(i);let T,R,C,L,K,O;
+const low=s=>String(s).trim().toLowerCase();
+function reset(){T=new Map();R=new Map();C=new Map();L=[];K=new Map();O={}}
+function train(o,src){
+  const no=String(o.trainNo??o.train_no).trim(),name=o.trainName??o.train_name??'';
+  let t=T.get(low(no));if(!t)T.set(low(no),t={trainNo:no,names:new Set(),s:new Map()});
+  if(name)t.names.add(name);
+  for(const s of o.schedules){
+    if(!s||!s.station||!['ls','dat','ber'].includes(s.type)||!/^\d{2}:\d{2}$/.test(s.time))throw Error('Jadwal tidak valid pada KA '+no+' di '+src);
+    const k=low(s.station)+'|'+s.type;let e=t.s.get(k);if(!e)t.s.set(k,e={station:s.station,type:s.type,times:new Set()});e.times.add(s.time);
+  }
+}
+function walk(v,src){
+  if(typeof v==='string'){if(/^\s*[\[{]/.test(v)){let p;try{p=JSON.parse(v)}catch{return}walk(p,src)}return}
+  if(!v||typeof v!=='object')return;
+  if((v.trainNo??v.train_no)!=null){let s=v.schedules;if(typeof s==='string')s=JSON.parse(s);if(Array.isArray(s)){train({...v,schedules:s},src);return}}
+  if(v.key&&v.code){O[v.key]=v.code;return}
+  if(v.anchor&&v.groups){const h=typeof v.hours==='string'?JSON.parse(v.hours):v.hours,g=typeof v.groups==='string'?JSON.parse(v.groups):v.groups;C.set(JSON.stringify([v.anchor,h,g,v.ov||{}]),{anchor:v.anchor,hours:h,groups:g,ov:v.ov||{}});return}
+  if(v.id&&v.schedTime!==undefined){R.set(v.id,v);return}
+  for(const [k,x] of Object.entries(v)){if(k==='kai_queue'||/^kai_konflik/.test(k))continue;
+    if(k==='kai_tracks'||k==='kai_cfg'){K.set(k,x);continue}walk(x,src)}
+}
+function csv(t){const out=[[]];let c='',q=false;
+  for(let i=0;i<t.length;i++){const h=t[i];
+    if(q){if(h=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=h}
+    else if(h=='"')q=true;else if(h==','){out.at(-1).push(c);c=''}else if(h=='\n'){out.at(-1).push(c.replace(/\r$/,''));c='';out.push([])}else c+=h}
+  out.at(-1).push(c);const [head,...rows]=out;return rows.filter(r=>r.length>1).map(r=>Object.fromEntries(head.map((k,i)=>[k.replace('\ufeff',''),r[i]])))}
+$('f').onchange=async e=>{
+  reset();
+  try{for(const f of e.target.files){
+    let t=(await f.text()).replace(/^\ufeff/,'');const a=T.size;
+    if(/\.csv$/i.test(f.name)){let rows=csv(t);
+      if(rows[0]&&'station' in rows[0])rows=rows.map(r=>({trainNo:r.trainNo,trainName:r.trainName,schedules:r.station?[{station:r.station,type:r.type,time:r.time}]:[]}));
+      walk(rows,f.name)}
+    else{t=t.trim().replace(/^window\.GAPEKA\s*=\s*/,'').replace(/;$/,'');if(!/^\/\//.test(t))walk(JSON.parse(t),f.name)}
+    L.push(f.name+': terbaca, +'+(T.size-a)+' KA baru');
+  }show()}catch(x){$('lap').textContent='GAGAL: '+x.message;$('unduh').disabled=true}
+};
+function show(){
+  const box=$('konflik');box.innerHTML='';
+  const ask=(label,set,apply)=>{const s=document.createElement('select');s.add(new Option('pilih…',''));[...set].forEach((v,i)=>s.add(new Option(typeof v==='string'?v:'Kalender '+(i+1),i)));
+    s.onchange=()=>{if(s.value!==''){apply([...set][s.value]);s.dataset.ok=1}else delete s.dataset.ok;ready()};const d=document.createElement('div');d.append(label+' ',s);box.append(d)};
+  for(const t of T.values()){t.name=[...t.names][0]||'';if(t.names.size>1)ask('Nama KA '+t.trainNo,t.names,v=>t.name=v);
+    for(const s of t.s.values()){s.time=[...s.times][0];if(s.times.size>1)ask('KA '+t.trainNo+' '+s.station+' '+s.type,s.times,v=>s.time=v)}}
+  if(C.size>1){const all=[...C.values()];C.pick=null;ask('Kalender berbeda antar sumber',new Set(all),v=>C.pick=v)}else C.pick=[...C.values()][0];
+  ready();
+}
+const list=()=>[...T.values()].map(t=>({trainNo:t.trainNo,trainName:t.name,schedules:[...t.s.values()].map(s=>({station:s.station,type:s.type,time:s.time}))}));
+const count=m=>m.length+' KA, '+m.reduce((n,t)=>n+t.schedules.length,0)+' jadwal';
+function ready(){const open=$('konflik').querySelectorAll('select:not([data-ok])').length;
+  $('unduh').disabled=!!open||!(T.size||R.size||C.size);
+  $('lap').textContent=L.join('\n')+'\n\nGabungan: '+count(list())+', '+R.size+' riwayat, '+C.size+' versi kalender.\nKonflik belum dipilih: '+open}
+function dl(n,x){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x]));a.download=n;a.click()}
+const toCsv=m=>'\ufeff'+[['trainNo','trainName','station','type','time'],...m.flatMap(t=>(t.schedules.length?t.schedules:[{station:'',type:'',time:''}]).map(s=>[t.trainNo,t.trainName,s.station,s.type,s.time]))].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+$('unduh').onclick=()=>{const m=list(),d={kai_master_gapeka:JSON.stringify(m),kai_history_records:JSON.stringify([...R.values()])};
+  if(C.pick)d.kai_dinasan=JSON.stringify({...C.pick,ov:{...O,...C.pick.ov}});K.forEach((v,k)=>d[k]=v);
+  dl('gabungan-untuk-dipulihkan.json',JSON.stringify({data:d}));dl('master-gapeka.json',JSON.stringify(m,null,1));dl('master-gapeka.csv',toCsv(m));dl('laporan-gabung.txt',$('lap').textContent)};
+async function server(){const r=await fetch('/api/sync',{cache:'no-store'});if(!r.ok)throw Error('Server '+r.status);return (await r.json()).rows}
+const fromDb=r=>r.master_gapeka.sort((a,b)=>a.pos-b.pos).map(x=>({trainNo:x.train_no,trainName:x.train_name,schedules:x.schedules}));
+$('cocok').onclick=async()=>{try{const db=new Map(fromDb(await server()).map(t=>[low(t.trainNo),t])),m=list();
+  if(!m.length)throw Error('Pilih dulu file sumbernya');
+  const sig=t=>JSON.stringify([t.trainName,t.schedules.map(s=>[low(s.station),s.type,s.time].join()).sort()]);
+  const beda=m.filter(t=>!db.has(low(t.trainNo))||sig(db.get(low(t.trainNo)))!==sig(t));
+  $('lap').textContent='Sumber: '+count(m)+'\nSudah cocok di database: '+count(m.filter(t=>!beda.includes(t)))+'\nBelum cocok: '+(beda.map(t=>t.trainNo).join(', ')||'tidak ada');
+}catch(x){$('lap').textContent='GAGAL: '+x.message}};
+$('db').onclick=async()=>{try{const r=await server(),m=fromDb(r),c=r.kalender_config[0],d={kai_master_gapeka:JSON.stringify(m)};
+  if(c)d.kai_dinasan=JSON.stringify({anchor:c.anchor,hours:c.hours,groups:c.groups,ov:Object.fromEntries(r.kalender_override.map(x=>[x.key,x.code]))});
+  dl('database-untuk-dipulihkan.json',JSON.stringify({data:d}));dl('database-master.csv',toCsv(m));$('lap').textContent='Diunduh: '+count(m)}catch(x){$('lap').textContent='GAGAL: '+x.message}};
+reset();
+</script>

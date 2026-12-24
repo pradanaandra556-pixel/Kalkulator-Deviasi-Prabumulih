@@ -283,7 +283,7 @@ function validMaster(a){return Array.isArray(a)&&a.length&&a.every(t=>t&&typeof 
 function importJSON(ev){
   const f=ev.target.files[0];if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{try{const p=JSON.parse(r.result);if(!validMaster(p))throw new Error('Setiap KA wajib punya trainNo, trainName, dan schedules (station, type ls/dat/ber, time HH:MM).');master=p;saveMaster();renderMaster();toast('File dibaca: '+p.length+' KA, lihat status simpan')}catch(err){alert('Gagal impor: '+err.message)}ev.target.value=''};
+  r.onload=()=>{try{const p=JSON.parse(r.result);if(!validMaster(p))throw new Error('Setiap KA wajib punya trainNo, trainName, dan schedules (station, type ls/dat/ber, time HH:MM).');if(!confirm('Impor MENGGANTI seluruh Master GAPEKA ('+master.length+' KA) dengan '+p.length+' KA dari file. KA yang tidak ada di file akan dihapus. Lanjutkan?')){ev.target.value='';return}master=p;saveMaster();renderMaster();toast('File dibaca: '+p.length+' KA, lihat status simpan')}catch(err){alert('Gagal impor: '+err.message)}ev.target.value=''};
   r.readAsText(f);
 }
 
