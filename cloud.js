@@ -93,7 +93,8 @@ $('sBtn').onclick=()=>{
 $('sDlg').onclose=async()=>{
   if($('sDlg').returnValue!=='ok')return;
   key=$('sPass').value;$('sPass').value='';
-  try{await api({ops:[]});store.set('kai_key',key);label();pull()}
+  try{await api({ops:[]});store.set('kai_key',key);label();await pull();
+    if(!init.m&&master.length&&confirm('Database masih kosong. Unggah '+master.length+' KA dari perangkat ini?')){[...seen.keys()].forEach(k=>{if(k.startsWith('master_gapeka|'))seen.delete(k)});save()}}
   catch(e){key='';toast('Gagal masuk: '+e.message)}
 };
 // Pulihkan backup situs lama: KA hanya ditambah, tidak ditimpa

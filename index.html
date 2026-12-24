@@ -47,7 +47,7 @@
   <div class="card hist" style="padding:0;overflow:hidden">
    <div class="hd" style="padding:14px 16px 10px;margin:0"><div class="bar"><h2>Riwayat Tgl Lewat</h2><input type="date" id="hDateIn" style="width:auto;padding:5px 8px" onchange="renderHist()"></div>
     <div class="bar"><button class="btn g" style="padding:6px 10px;font-size:12px" onclick="exportCSV()">CSV</button><button class="btn l" onclick="backupRec()">Cadangkan</button><label class="btn l">Pulihkan<input type="file" accept=".json" hidden onchange="restoreRec(event)"></label><button class="btn d" style="padding:6px 10px;font-size:12px" onclick="clearDay()">Hapus Hari Ini</button></div></div>
-   <div class="tw"><table><thead><tr><th>KA / Tanggal</th><th>Stasiun</th><th>Gerak</th><th>GAPEKA</th><th>Aktual</th><th>Deviasi</th><th></th></tr></thead><tbody id="hBody"></tbody></table></div>
+   <div class="tw" style="max-height:50vh;overflow:auto;-webkit-overflow-scrolling:touch"><table><thead><tr><th>KA / Tanggal</th><th>Stasiun</th><th>Gerak</th><th>GAPEKA</th><th>Aktual</th><th>Deviasi</th><th></th></tr></thead><tbody id="hBody"></tbody></table></div>
   </div>
  </div>
 </section>
@@ -159,4 +159,5 @@
 
 <script src="gapeka.js"></script>
 <script src="app.js"></script>
+<script src="cloud.js"></script>
 </body></html>
