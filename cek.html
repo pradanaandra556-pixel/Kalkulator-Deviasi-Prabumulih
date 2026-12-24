@@ -1,0 +1,30 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cek Sinkron</title>
+<style>body{font:18px system-ui;padding:16px}pre{white-space:pre-wrap}button{font:inherit;padding:12px}</style>
+<h2>Cek Sinkron Riwayat</h2><pre id="o">Memeriksa…</pre><button id="b">Kirim riwayat sekarang</button>
+<script>
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const recs=()=>get('kai_history_records',[]),o=document.getElementById('o');
+async function server(){const r=await fetch('/api/sync',{cache:'no-store'});if(!r.ok)throw Error('error '+r.status);return (await r.json()).rows}
+async function cek(extra=''){
+  try{
+    const h=await (await fetch('/index.html',{cache:'no-store'})).text(),s=await server();
+    o.textContent='1. index.html memuat ekstra.js: '+(h.includes('ekstra.js')?'YA':'TIDAK')+
+      '\n2. Sudah masuk di perangkat ini: '+(get('kai_key','')?'YA':'TIDAK')+
+      '\n3. Riwayat di perangkat ini: '+recs().length+
+      '\n4. Riwayat di server: '+(s.riwayat?s.riwayat.length:'server lama')+'\n'+extra;
+  }catch(e){o.textContent='Gagal cek: '+e.message}
+}
+document.getElementById('b').onclick=async()=>{
+  const l=recs(),key=get('kai_key','');
+  if(!key)return cek('\nBelum masuk. Masuk dulu di halaman utama.');
+  if(!l.length)return cek('\nTidak ada riwayat di perangkat ini.');
+  let ok=0,gagal=[];
+  for(const row of l){
+    const r=await fetch('/api/sync',{method:'POST',headers:{'x-key':encodeURIComponent(key),'content-type':'application/json'},body:JSON.stringify({ops:[{t:'riwayat',row}]})});
+    if(r.ok)ok++;else gagal.push('KA '+row.trainNo+': '+r.status+' '+(await r.text()).slice(0,80));
+    o.textContent='Mengirim '+(ok+gagal.length)+'/'+l.length;
+  }
+  cek('\nTerkirim: '+ok+', gagal: '+gagal.length+'\n'+gagal.slice(0,5).join('\n'));
+};
+cek();
+</script>
