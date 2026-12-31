@@ -140,20 +140,29 @@ function saveRec(e){
   }
   m.forEach((c,i)=>{
     const act=$('a_'+i).value;if(!act)return;
-    const pd=$('p_'+i).value||kd,d=dev(kd,c.time,pd,act);
-    const rec={id:Date.now()+i,trainNo:t.trainNo,trainName:t.trainName,station:c.station,type:c.type,schedTime:c.time,trainDate:kd,passDate:pd,actualTime:act,deviation:d};
+    let pd=$('p_'+i).value||kd,tk=kd;
+    // Berangkat diisi belakangan: cari kedatangan (maks 12 jam sebelumnya) yang belum punya keberangkatan
+    if(c.type==='ber'&&!pm[i]&&!m.some((x,j)=>x.type==='dat'&&$('a_'+j).value)){
+      const sama=(r,u)=>r.type===u&&r.trainNo===t.trainNo&&r.station===c.station;
+      const dt=recs.find(r=>sama(r,'dat')&&(r.trainDate===kd||r.trainDate===addDays(kd,-1))&&(toMin(act)-toMin(r.actualTime)+1440)%1440<=720&&!recs.some(x=>sama(x,'ber')&&x.trainDate===r.trainDate));
+      if(dt){tk=dt.trainDate;pd=addDays(pdOf(dt),toMin(act)<toMin(dt.actualTime)?1:0)}
+    }
+    const d=dev(tk,c.time,pd,act);
+    const rec={id:Date.now()+i,trainNo:t.trainNo,trainName:t.trainName,station:c.station,type:c.type,schedTime:c.time,trainDate:tk,passDate:pd,actualTime:act,deviation:d};
     if(c.blb)rec.blb=true;
-    recs=recs.filter(r=>!(r.trainNo===rec.trainNo&&r.trainDate===kd&&r.type===rec.type&&r.station===rec.station));
+    recs=recs.filter(r=>!(r.trainNo===rec.trainNo&&r.trainDate===tk&&r.type===rec.type&&r.station===rec.station));
     recs.unshift(rec);
-    out.push(c.type+' '+fmt(d));if(!first)first=pd;
+    out.push(c.type+' '+fmt(d));if(!first)first=rec;
   });
   if(!out.length){alert('Isi minimal satu jam aktual.');return}
   store.set('kai_history_records',recs);
   m.forEach((c,i)=>{$('a_'+i).value=''});
-  blb=false;showSched();pm={};$('hDateIn').value=first;refresh();renderHist();toast('KA '+t.trainNo+': '+out.join(', ')+' mnt tersimpan');
+  blb=false;showSched();pm={};$('hDateIn').value=lapOf(first);refresh();renderHist();toast('KA '+t.trainNo+': '+out.join(', ')+' mnt tersimpan');
 }
 const pdOf=r=>r.passDate||r.trainDate;
-const dayRecs=d=>recs.filter(r=>pdOf(r)===d);
+// Tanggal laporan: keberangkatan ikut tanggal kedatangannya (mis. datang 24, berangkat 25 -> masuk tanggal 24)
+const lapOf=r=>{if(r.type!=='ber')return pdOf(r);const d=recs.find(x=>x.type==='dat'&&x.trainNo===r.trainNo&&x.trainDate===r.trainDate&&x.station===r.station);return d?pdOf(d):pdOf(r)};
+const dayRecs=d=>recs.filter(r=>lapOf(r)===d);
 function renderHist(){
   const d=$('hDateIn').value||today(),list=dayRecs(d);
   
@@ -163,7 +172,7 @@ function renderHist(){
   buildReport();
 }
 function delRec(id){recs=recs.filter(r=>r.id!==id);store.set('kai_history_records',recs);renderHist()}
-function clearDay(){const d=$('hDateIn').value||today();if(confirm('Hapus semua catatan tanggal lewat '+d+'?')){recs=recs.filter(r=>pdOf(r)!==d);store.set('kai_history_records',recs);renderHist()}}
+function clearDay(){const d=$('hDateIn').value||today();if(confirm('Hapus semua catatan tanggal lewat '+d+'?')){recs=recs.filter(r=>lapOf(r)!==d);store.set('kai_history_records',recs);renderHist()}}
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
 function exportCSV(){
   if(!recs.length){alert('Tidak ada data.');return}
@@ -186,7 +195,7 @@ function buildReport(){
   $('rDay').textContent=f.day;
   const list=dayRecs(dv).slice().sort((a,b)=>a.id-b.id),g={};
   list.forEach(r=>(g[r.trainNo+'|'+r.trainDate]=g[r.trainNo+'|'+r.trainDate]||[]).push(r));
-  const first=k=>g[k].map(e=>e.actualTime).sort()[0];
+  const first=k=>g[k].map(e=>pdOf(e)+' '+e.actualTime).sort()[0];
   const keys=Object.keys(g).sort((a,b)=>first(a).localeCompare(first(b)));
   $('bRep').textContent=list.length;updateFooter();
   const lines=keys.length?keys.map((k,i)=>{
@@ -309,9 +318,9 @@ async function copyText(t,msg){
 // ---- Rekap Bulanan
 function monthGroups(ym){
   const g={};
-  recs.filter(r=>pdOf(r).slice(0,7)===ym).forEach(r=>{
-    const k=pdOf(r)+'|'+r.trainNo+'|'+r.trainDate;
-    if(!g[k])g[k]={date:pdOf(r),no:r.trainNo,name:r.trainName,dev:r.deviation};
+  recs.filter(r=>lapOf(r).slice(0,7)===ym).forEach(r=>{
+    const k=lapOf(r)+'|'+r.trainNo+'|'+r.trainDate;
+    if(!g[k])g[k]={date:lapOf(r),no:r.trainNo,name:r.trainName,dev:r.deviation};
     else g[k].dev=Math.max(g[k].dev,r.deviation);
   });
   return Object.values(g);
