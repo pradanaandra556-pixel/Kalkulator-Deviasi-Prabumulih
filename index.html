@@ -17,6 +17,7 @@
  <button class="tab" id="tbRep" onclick="tab('rep')">📋 Laporan Dinas Stasiun <span class="badge" id="bRep">0</span></button>
  <button class="tab" id="tbRekap" onclick="tab('rekap')">📊 Rekap Bulanan</button>
  <button class="tab" id="tbCal" onclick="tab('cal')">📅 Kalender Dinasan</button>
+ <button class="tab" id="tbTp" onclick="tab('tp')">🚧 Taspat</button>
 </div></nav>
 
 <main class="wrap">
@@ -130,6 +131,19 @@
   </div>
   <p class="sub">Kode: P = Pagi, S = Siang, M = Malam, L = Libur, C = Cuti. Petugas ke-1 memulai dari kode pertama pola, petugas ke-2 dari kode kedua, dst., sehingga tiap hari otomatis terisi 1 petugas per dinas (PPKA: 1 P, 1 S, 1 M, 2 libur; PAP: 1 P, 1 S, 1 M, 1 libur).</p>
   <div class="bar" style="margin-top:10px"><button class="btn l" onclick="calClearOv()">Hapus Penyesuaian Manual</button><button class="btn d" onclick="calReset()">Reset Kalender</button></div>
+ </div>
+</section>
+
+<section id="pTp" class="hidden">
+ <div class="card">
+  <div class="hd"><h2>Update Taspat</h2><span class="sub">Batas kecepatan sementara</span></div>
+  <div class="f"><label>Lokasi (KM / petak jalan)</label><input id="tpKm" placeholder="KM 320+100 s/d 320+500"></div>
+  <div class="row f"><div><label>Jalur / arah</label><select id="tpJalur"><option value="">Pilih arah…</option><option>Jalur Hulu arah Sta. Linggau</option><option>Jalur Hulu arah Sta. Tanjung Karang</option><option>Jalur Hilir arah Sta. Kertapati</option></select></div><div><label>Kecepatan (km/jam)</label><input id="tpKec" inputmode="numeric" placeholder="20"></div></div>
+  <div class="row f"><div><label>Mulai</label><input type="date" id="tpMulai"></div><div><label>Selesai (boleh kosong)</label><input type="date" id="tpSelesai"></div></div>
+  <div class="f"><label>Keterangan</label><input id="tpKet" placeholder="Perbaikan rel"></div>
+  <button class="btn" type="button" id="tpBtn" onclick="simpanTaspat()">Tambah taspat</button>
+  <div id="tpList"></div>
+  <button class="btn" type="button" style="margin-top:10px" onclick="salinTaspat()">Salin semua taspat</button>
  </div>
 </section>
 </main>

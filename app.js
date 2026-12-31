@@ -35,7 +35,7 @@ function tick(){
   $('cdt').textContent=n.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 }
 function tab(t){
-  const m={calc:['pCalc','tbCalc'],rep:['pRep','tbRep'],rekap:['pRekap','tbRekap'],cal:['pCal','tbCal']};
+  const m={calc:['pCalc','tbCalc'],rep:['pRep','tbRep'],rekap:['pRekap','tbRekap'],cal:['pCal','tbCal'],tp:['pTp','tbTp']};
   for(const k in m){const on=k===t;$(m[k][0]).classList.toggle('hidden',!on);$(m[k][1]).classList.toggle('on',on)}
   calEdit=false;buildReport();if(t==='rekap')buildRekap();if(t==='cal')renderCal();
 }
@@ -97,11 +97,19 @@ function fillSched(){
   s.innerHTML=t?[...new Set(t.schedules.map(x=>x.station))].map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join(''):'';
   showSched();
 }
+// Kedatangan BLB yang belum ada keberangkatannya (maks 3 hari lalu)
+let tunda=null,lewati=false;
+function cariTunda(){
+  const t=curTrain();if(!t)return null;
+  const sama=(r,u)=>r.type===u&&r.trainNo===t.trainNo&&r.station===$('selSched').value;
+  return recs.filter(r=>sama(r,'dat')&&r.blb&&pdOf(r)>=addDays(today(),-3)&&!recs.some(x=>sama(x,'ber')&&x.trainDate===r.trainDate)).sort((a,b)=>b.id-a.id)[0]||null;
+}
 function showSched(keep){
   pm={};
-  if(keep!==true)blb=false;
+  if(keep!==true){blb=false;lewati=false}
   const bm=baseMoves(),canBlb=bm.some(x=>x.type==='ls')&&!bm.some(x=>x.type!=='ls');
   $('blbBox').classList.toggle('hidden',!canBlb);
+  tunda=canBlb&&!lewati?cariTunda():null;if(tunda)blb=true;
   $('blbChk').checked=canBlb&&blb;
   $('mv').innerHTML=curMoves().map((c,i)=>`<div class="mvr"><div class="bar" style="justify-content:space-between;margin-bottom:8px"><b>${LBL[c.type]||c.type}${c.blb?' · BLB':''}</b><span class="sub">${c.blb?'Acuan GAPEKA (ls)':'GAPEKA'} <b class="mono">${esc(c.time)}</b></span></div><div class="row"><div><label>Jam Aktual</label><input type="text" inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" id="a_${i}" oninput="ketikJam(this);refresh()"></div><div><label>Tanggal Lewat</label><input type="date" id="p_${i}" oninput="pm[${i}]=true;refresh()"></div></div><p class="sub mono" id="v_${i}" style="margin:8px 0 0"></p></div>`).join('');
   refresh();
@@ -115,10 +123,11 @@ function baseMoves(){const t=curTrain();return t?t.schedules.filter(x=>x.station
 // Berhenti Luar Biasa: KA yang di GAPEKA langsung (ls) tetapi berhenti -> input dat & ber, acuan jam ls
 function curMoves(){
   const b=baseMoves(),ls=b.find(x=>x.type==='ls');
+  if(blb&&ls&&tunda)return [{station:ls.station,type:'ber',time:ls.time,blb:true,dat:tunda}];
   if(blb&&ls&&!b.some(x=>x.type!=='ls'))return ['dat','ber'].map(type=>({station:ls.station,type,time:ls.time,blb:true}));
   return b;
 }
-function toggleBlb(){blb=$('blbChk').checked;showSched(true)}
+function toggleBlb(){blb=$('blbChk').checked;if(!blb&&tunda)lewati=true;showSched(true)}
 // Jam 24 jam: ketik 2330 menjadi 23:30 (tanpa AM/PM)
 function ketikJam(el){const d=el.value.replace(/\D/g,'').slice(0,4);el.value=d.length>2?d.slice(0,-2)+':'+d.slice(-2):d}
 const jamSah=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
@@ -126,9 +135,16 @@ function refresh(){
   const kd=$('tDate').value||today();
   curMoves().forEach((c,i)=>{
     const act=jamSah($('a_'+i).value)?$('a_'+i).value:'';
-    if(!pm[i]){let off=0;if(act){const x=toMin(act)-toMin(c.time);off=x<-720?1:x>720?-1:0}$('p_'+i).value=addDays(kd,off)}
+    const tk=c.dat?c.dat.trainDate:kd;
+    if(c.dat&&!pm[i]){
+      const n=new Date(),awal=pdOf(c.dat);let p=today();
+      if(act&&toMin(act)>n.getHours()*60+n.getMinutes()+60)p=addDays(p,-1);
+      if(p<awal)p=awal;
+      if(act&&p===awal&&toMin(act)<toMin(c.dat.actualTime))p=addDays(p,1);
+      $('p_'+i).value=p;
+    }else if(!pm[i]){let off=0;if(act){const x=toMin(act)-toMin(c.time);off=x<-720?1:x>720?-1:0}$('p_'+i).value=addDays(kd,off)}
     const pd=$('p_'+i).value||kd;
-    $('v_'+i).textContent=act?`Deviasi ${fmt(dev(kd,c.time,pd,act))} mnt (GAPEKA ${kd} ${c.time} → aktual ${pd} ${act})`:'';
+    $('v_'+i).textContent=(c.dat?`Datang ${pdOf(c.dat)} ${c.dat.actualTime}. `:'')+(act?`Deviasi ${fmt(dev(tk,c.time,pd,act))} mnt (GAPEKA ${tk} ${c.time} → aktual ${pd} ${act})`:'');
   });
 }
 const fmt=d=>d>=0?'+'+d:String(d);
@@ -142,11 +158,13 @@ function saveRec(e){
     if(a0&&a1&&dayNum($('p_1').value||kd)*1440+toMin(a1)<dayNum($('p_0').value||kd)*1440+toMin(a0)){alert('Jam keberangkatan tidak boleh lebih awal dari jam kedatangan.');return}
     if(a1&&!a0&&!confirm('Kedatangan belum diisi. Simpan keberangkatan saja?'))return;
   }
+  let salah=false;const baru=[],ganda=[];
   m.forEach((c,i)=>{
     const act=$('a_'+i).value;if(!act)return;
-    let pd=$('p_'+i).value||kd,tk=kd;
+    let pd=$('p_'+i).value||kd,tk=c.dat?c.dat.trainDate:kd;
+    if(c.dat&&dayNum(pd)*1440+toMin(act)<dayNum(pdOf(c.dat))*1440+toMin(c.dat.actualTime)){salah=true;return}
     // Berangkat diisi belakangan: cari kedatangan (maks 12 jam sebelumnya) yang belum punya keberangkatan
-    if(c.type==='ber'&&!pm[i]&&!m.some((x,j)=>x.type==='dat'&&$('a_'+j).value)){
+    if(!c.dat&&c.type==='ber'&&!pm[i]&&!m.some((x,j)=>x.type==='dat'&&$('a_'+j).value)){
       const sama=(r,u)=>r.type===u&&r.trainNo===t.trainNo&&r.station===c.station;
       const dt=recs.find(r=>sama(r,'dat')&&(r.trainDate===kd||r.trainDate===addDays(kd,-1))&&(toMin(act)-toMin(r.actualTime)+1440)%1440<=720&&!recs.some(x=>sama(x,'ber')&&x.trainDate===r.trainDate));
       if(dt){tk=dt.trainDate;pd=addDays(pdOf(dt),toMin(act)<toMin(dt.actualTime)?1:0)}
@@ -154,11 +172,15 @@ function saveRec(e){
     const d=dev(tk,c.time,pd,act);
     const rec={id:Date.now()+i,trainNo:t.trainNo,trainName:t.trainName,station:c.station,type:c.type,schedTime:c.time,trainDate:tk,passDate:pd,actualTime:act,deviation:d};
     if(c.blb)rec.blb=true;
-    recs=recs.filter(r=>!(r.trainNo===rec.trainNo&&r.trainDate===tk&&r.type===rec.type&&r.station===rec.station));
-    recs.unshift(rec);
+    const lama=recs.find(r=>r.trainNo===rec.trainNo&&r.trainDate===tk&&r.station===rec.station&&(r.type===rec.type||r.type==='ls'||rec.type==='ls'));
+    if(lama)ganda.push(`${lama.type} ${lama.actualTime.replace(':','.')} (${fmt(lama.deviation)})`);
+    baru.unshift(rec);
     out.push(c.type+' '+fmt(d));if(!first)first=rec;
   });
+  if(salah){alert('Keberangkatan tidak boleh lebih awal dari kedatangan. Cek Tanggal Lewat.');return}
   if(!out.length){alert('Isi minimal satu jam aktual.');return}
+  if(ganda.length){alert(`PERINGATAN: KA ${t.trainNo} sudah diinput hari itu (${ganda.join(', ')}).\n\nData tidak disimpan. Kalau mau diperbaiki, hapus dulu catatan lama di Riwayat, lalu input ulang.`);return}
+  recs=baru.concat(recs);
   store.set('kai_history_records',recs);
   m.forEach((c,i)=>{$('a_'+i).value=''});
   blb=false;showSched();pm={};$('hDateIn').value=lapOf(first);refresh();renderHist();toast('KA '+t.trainNo+': '+out.join(', ')+' mnt tersimpan');
@@ -192,6 +214,33 @@ function fmtDateID(v){const[y,m,d]=v.split('-').map(Number);return {day:DAYS[new
 function renderTracks(){
   $('tracks').innerHTML=tracks.map((t,i)=>`<div class="tr"><div class="tl">${esc(t.name)}</div><input value="${esc(t.status)}" placeholder="Kosong / terisi (mis. KA 12)" onchange="tr(${i},'status',this.value.trim()||'Kosong')"><button class="btn l" onclick="trK(${i})">Kosong</button></div>`).join('');
 }
+// Taspat (batas kecepatan sementara)
+let taspat=store.get('kai_taspat',[]),tpEdit=null;
+const TP=['Km','Jalur','Kec','Mulai','Selesai','Ket'];
+// Teks taspat untuk disalin ke LAPKA
+const ARAH=['Jalur Hulu arah Sta. Linggau','Jalur Hulu arah Sta. Tanjung Karang','Jalur Hilir arah Sta. Kertapati'];
+const barisTaspat=x=>`${x.km} : ${x.kec} km/jam${x.ket?' ('+x.ket+')':''}`;
+// Kelompok per arah; catatan lama yang arahnya belum dipilih masuk "Arah belum dipilih"
+const perArah=a=>[...ARAH,'Arah belum dipilih'].map((n,i)=>[n,a.filter(x=>i<3?x.jalur===n:!ARAH.includes(x.jalur))]).filter((g,i)=>i<3||g[1].length);
+function salinTaspat(id){
+  const d=today(),a=id?taspat.filter(x=>x.id===id):taspat.filter(x=>(!x.mulai||x.mulai<=d)&&(!x.selesai||x.selesai>=d));
+  if(!a.length){alert('Tidak ada taspat yang berlaku hari ini.');return}
+  const g=perArah(a).filter(([,l])=>!id||l.length);
+  copyText('TASPAT\n\n'+g.map(([n,l])=>n.toUpperCase()+'\n'+(l.length?l.map((x,i)=>`${i+1}. ${barisTaspat(x)}`).join('\n'):'Nihil')).join('\n\n'),'Taspat disalin');
+}
+function renderTaspat(){
+  $('tpList').innerHTML=perArah(taspat).map(([n,l])=>`<h3 style="margin:16px 0 0;font-size:15px">${n}</h3>`+(l.length?l.map(x=>`<div class="mvr" style="margin-top:8px"><b>${esc(x.km)}</b> · <b>${esc(x.kec)} km/jam</b><div class="sub">${esc(x.mulai||'-')} s/d ${esc(x.selesai||'seterusnya')} ${esc(x.ket||'')}</div><div class="bar"><button class="btn" type="button" onclick="salinTaspat('${esc(x.id)}')">Salin</button><button class="btn l" type="button" onclick="ubahTaspat('${esc(x.id)}')">Ubah</button><button class="btn l" type="button" onclick="hapusTaspat('${esc(x.id)}')">Hapus</button></div></div>`).join(''):'<p class="sub" style="margin:4px 0">Nihil</p>')).join('');
+}
+function ubahTaspat(id){const x=taspat.find(y=>y.id===id);if(!x)return;tpEdit=id;TP.forEach(f=>$('tp'+f).value=x[f.toLowerCase()]||'');$('tpBtn').textContent='Simpan perubahan'}
+function simpanTaspat(){
+  const x={id:tpEdit||'tp'+Date.now()};TP.forEach(f=>x[f.toLowerCase()]=$('tp'+f).value.trim());
+  if(!ARAH.includes(x.jalur)){alert('Pilih jalur / arah.');return}
+  if(!x.km||!/^\d{1,3}$/.test(x.kec)){alert('Isi lokasi dan kecepatan (angka).');return}
+  if(x.mulai&&x.selesai&&x.selesai<x.mulai){alert('Tanggal selesai lebih awal dari mulai.');return}
+  taspat=taspat.filter(y=>y.id!==x.id).concat(x);tpEdit=null;TP.forEach(f=>$('tp'+f).value='');$('tpBtn').textContent='Tambah taspat';
+  store.set('kai_taspat',taspat);renderTaspat();
+}
+function hapusTaspat(id){if(!confirm('Hapus taspat ini?'))return;taspat=taspat.filter(y=>y.id!==id);store.set('kai_taspat',taspat);renderTaspat()}
 function tr(i,k,v){if(k!=='status')return;tracks[i].status=v;store.set('kai_tracks',tracks);renderTracks();buildReport()}
 function trK(i){tracks[i].status='Kosong';store.set('kai_tracks',tracks);renderTracks();buildReport()}
 function buildReport(){
@@ -515,4 +564,4 @@ toggleNav(!!store.get('kai_navoff',false));
 $('tDate').value=today();$('hDateIn').value=today();
 $('rDate').value=today();$('rSt').value=cfg.station;$('rShift').value=cfg.shift;
 $('mMonth').value=curMonthStr();$('cMonth').value=curMonthStr();fillCalForm();
-fillTrains();renderTracks();renderHist();tick();setInterval(tick,1000);
+fillTrains();renderTaspat();renderTracks();renderHist();tick();setInterval(tick,1000);
