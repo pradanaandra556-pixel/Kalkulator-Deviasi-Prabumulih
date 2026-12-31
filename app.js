@@ -216,26 +216,48 @@ function renderTracks(){
 }
 // Taspat (batas kecepatan sementara)
 let taspat=store.get('kai_taspat',[]),tpEdit=null;
-const TP=['Km','Jalur','Kec'];
+const TP=['Petak','Km','Jalur','Kec'];
 // Teks taspat untuk disalin ke LAPKA
 const ARAH=['Jalur Hulu Prabumulih - Tanjung Karang','Jalur Hilir Prabumulih - Lubuk Linggau','Jalur Hulu Prabumulih - Kertapati'];
 // Nama arah versi sebelumnya -> nama baru
 const ARAH_LAMA={'Jalur Hulu arah Sta. Tanjung Karang':ARAH[0],'Jalur Hulu arah Sta. Linggau':ARAH[1],'Jalur Hilir arah Sta. Kertapati':ARAH[2]};
 taspat.forEach(x=>{if(ARAH_LAMA[x.jalur])x.jalur=ARAH_LAMA[x.jalur]});
 // Kelompok per arah; catatan lama yang arahnya belum dipilih masuk "Arah belum dipilih"
-const perArah=a=>[...ARAH,'Arah belum dipilih'].map((n,i)=>[n,a.filter(x=>i<3?x.jalur===n:!ARAH.includes(x.jalur))]).filter((g,i)=>i<3||g[1].length);
+const urutan=x=>x.urut??+String(x.id).slice(2);
+const perArah=a=>(a=[...a].sort((x,y)=>urutan(x)-urutan(y)),[...ARAH,'Arah belum dipilih'].map((n,i)=>[n,a.filter(x=>i<3?x.jalur===n:!ARAH.includes(x.jalur))]).filter((g,i)=>i<3||g[1].length));
 // Yang disalin hanya KM dan kecepatan. Salin semua berlaku untuk satu arah saja
-function salinArah(i){const a=perArah(taspat)[i][1];copyText(a.map((x,n)=>`${n+1}. ${x.km} : ${x.kec} km/jam`).join('\n'),'Taspat disalin')}
-function salinTaspat(id){const x=taspat.find(y=>y.id===id);if(x)copyText(`${x.km} : ${x.kec} km/jam`,'Taspat disalin')}
+// Format: antara sta NRU-BIB km 344+500/600 kecepatan 40 (kecepatan tebal: *..* di WhatsApp, bold di Word)
+// Dua stasiun (ada tanda -) = "antara sta"; satu stasiun atau tulisan emplasemen = tanpa "antara"
+const lokasi=x=>{if(!x.petak)return x.km;const p=x.petak.trim(),km='km '+String(x.km).replace(/^km\.?\s*/i,'');
+  if(/emplasemen/i.test(p))return `${p} ${km}`;
+  return (p.includes('-')?'antara sta ':'emplasemen sta ')+p.replace(/^sta\.?\s+/i,'')+' '+km};
+async function salinTebal(a,nomor){
+  const no=i=>nomor?i+1+'. ':'';
+  const teks=a.map((x,i)=>`${no(i)}${lokasi(x)} *kecepatan ${x.kec}*`).join('\n');
+  const html=a.map((x,i)=>`${no(i)}${esc(lokasi(x))} <b>kecepatan ${esc(x.kec)}</b>`).join('<br>');
+  try{await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([teks],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);toast('Taspat disalin')}
+  catch(e){copyText(teks,'Taspat disalin')}
+}
+function salinArah(i){salinTebal(perArah(taspat)[i][1],true)}
+function salinTaspat(id){const x=taspat.find(y=>y.id===id);if(x)salinTebal([x])}
+// Geser urutan dengan pegangan ☰ (jari atau mouse), dalam arah yang sama
+function geserTaspat(ev){
+  ev.preventDefault();const el=ev.target.closest('[data-id]'),box=el.parentNode;el.style.opacity=.5;
+  const gerak=e=>{const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-id]');if(!t||t===el||t.parentNode!==box)return;const r=t.getBoundingClientRect();box.insertBefore(el,e.clientY>r.top+r.height/2?t.nextSibling:t)};
+  const lepas=()=>{removeEventListener('pointermove',gerak);removeEventListener('pointerup',lepas);removeEventListener('pointercancel',lepas);
+    [...box.querySelectorAll('[data-id]')].forEach((c,n)=>{const x=taspat.find(y=>y.id===c.dataset.id);if(x)x.urut=n});store.set('kai_taspat',taspat);renderTaspat()};
+  addEventListener('pointermove',gerak);addEventListener('pointerup',lepas);addEventListener('pointercancel',lepas);
+}
 function renderTaspat(){
-  $('tpList').innerHTML=perArah(taspat).map(([n,l],i)=>`<h3 style="margin:16px 0 0;font-size:15px">${n}</h3>`+(l.length?l.map(x=>`<div class="mvr" style="margin-top:8px"><b>${esc(x.km)}</b> · <b>${esc(x.kec)} km/jam</b><div class="bar"><button class="btn" type="button" onclick="salinTaspat('${esc(x.id)}')">Salin</button><button class="btn l" type="button" onclick="ubahTaspat('${esc(x.id)}')">Ubah</button><button class="btn l" type="button" onclick="hapusTaspat('${esc(x.id)}')">Hapus</button></div></div>`).join(''):'<p class="sub" style="margin:4px 0">Nihil</p>')+(l.length?`<button class="btn" type="button" style="margin-top:8px" onclick="salinArah(${i})">Salin semua arah ini</button>`:'')).join('');
+  $('tpList').innerHTML=perArah(taspat).map(([n,l],i)=>`<h3 style="margin:16px 0 0;font-size:15px">${n}</h3>`+(l.length?'<div>'+l.map(x=>`<div class="mvr" data-id="${esc(x.id)}" style="margin-top:8px"><span onpointerdown="geserTaspat(event)" title="Geser" style="float:right;cursor:grab;touch-action:none;user-select:none;padding:4px 14px;font-size:22px">☰</span>${esc(lokasi(x))} <b>kecepatan ${esc(x.kec)}</b><div class="bar"><button class="btn" type="button" onclick="salinTaspat('${esc(x.id)}')">Salin</button><button class="btn l" type="button" onclick="ubahTaspat('${esc(x.id)}')">Ubah</button><button class="btn l" type="button" onclick="hapusTaspat('${esc(x.id)}')">Hapus</button></div></div>`).join('')+'</div>':'<p class="sub" style="margin:4px 0">Nihil</p>')+(l.length?`<button class="btn" type="button" style="margin-top:8px" onclick="salinArah(${i})">Salin semua arah ini</button>`:'')).join('');
 }
 function ubahTaspat(id){const x=taspat.find(y=>y.id===id);if(!x)return;tpEdit=id;TP.forEach(f=>$('tp'+f).value=x[f.toLowerCase()]||'');$('tpBtn').textContent='Simpan perubahan'}
 function simpanTaspat(){
   const x={id:tpEdit||'tp'+Date.now()};TP.forEach(f=>x[f.toLowerCase()]=$('tp'+f).value.trim());
   if(!ARAH.includes(x.jalur)){alert('Pilih jalur / arah.');return}
   if(!x.km||!/^\d{1,3}$/.test(x.kec)){alert('Isi lokasi dan kecepatan (angka).');return}
-  taspat=taspat.filter(y=>y.id!==x.id).concat(x);tpEdit=null;TP.forEach(f=>$('tp'+f).value='');$('tpBtn').textContent='Tambah taspat';
+  taspat=taspat.filter(y=>y.id!==x.id).concat(x);const lama=taspat.find(y=>y.id===x.id);if(lama&&lama.jalur===x.jalur&&lama.urut!==undefined)x.urut=lama.urut;
+  tpEdit=null;TP.forEach(f=>$('tp'+f).value='');$('tpBtn').textContent='Tambah taspat';
   store.set('kai_taspat',taspat);renderTaspat();
 }
 function hapusTaspat(id){if(!confirm('Hapus taspat ini?'))return;taspat=taspat.filter(y=>y.id!==id);store.set('kai_taspat',taspat);renderTaspat()}
