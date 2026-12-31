@@ -103,7 +103,7 @@ function showSched(keep){
   const bm=baseMoves(),canBlb=bm.some(x=>x.type==='ls')&&!bm.some(x=>x.type!=='ls');
   $('blbBox').classList.toggle('hidden',!canBlb);
   $('blbChk').checked=canBlb&&blb;
-  $('mv').innerHTML=curMoves().map((c,i)=>`<div class="mvr"><div class="bar" style="justify-content:space-between;margin-bottom:8px"><b>${LBL[c.type]||c.type}${c.blb?' · BLB':''}</b><span class="sub">${c.blb?'Acuan GAPEKA (ls)':'GAPEKA'} <b class="mono">${esc(c.time)}</b></span></div><div class="row"><div><label>Jam Aktual</label><input type="time" id="a_${i}" oninput="refresh()"></div><div><label>Tanggal Lewat</label><input type="date" id="p_${i}" oninput="pm[${i}]=true;refresh()"></div></div><p class="sub mono" id="v_${i}" style="margin:8px 0 0"></p></div>`).join('');
+  $('mv').innerHTML=curMoves().map((c,i)=>`<div class="mvr"><div class="bar" style="justify-content:space-between;margin-bottom:8px"><b>${LBL[c.type]||c.type}${c.blb?' · BLB':''}</b><span class="sub">${c.blb?'Acuan GAPEKA (ls)':'GAPEKA'} <b class="mono">${esc(c.time)}</b></span></div><div class="row"><div><label>Jam Aktual</label><input type="text" inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" id="a_${i}" oninput="ketikJam(this);refresh()"></div><div><label>Tanggal Lewat</label><input type="date" id="p_${i}" oninput="pm[${i}]=true;refresh()"></div></div><p class="sub mono" id="v_${i}" style="margin:8px 0 0"></p></div>`).join('');
   refresh();
 }
 const toMin=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
@@ -119,10 +119,13 @@ function curMoves(){
   return b;
 }
 function toggleBlb(){blb=$('blbChk').checked;showSched(true)}
+// Jam 24 jam: ketik 2330 menjadi 23:30 (tanpa AM/PM)
+function ketikJam(el){const d=el.value.replace(/\D/g,'').slice(0,4);el.value=d.length>2?d.slice(0,-2)+':'+d.slice(-2):d}
+const jamSah=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 function refresh(){
   const kd=$('tDate').value||today();
   curMoves().forEach((c,i)=>{
-    const act=$('a_'+i).value;
+    const act=jamSah($('a_'+i).value)?$('a_'+i).value:'';
     if(!pm[i]){let off=0;if(act){const x=toMin(act)-toMin(c.time);off=x<-720?1:x>720?-1:0}$('p_'+i).value=addDays(kd,off)}
     const pd=$('p_'+i).value||kd;
     $('v_'+i).textContent=act?`Deviasi ${fmt(dev(kd,c.time,pd,act))} mnt (GAPEKA ${kd} ${c.time} → aktual ${pd} ${act})`:'';
@@ -133,6 +136,7 @@ function saveRec(e){
   e.preventDefault();
   const t=curTrain(),m=curMoves(),kd=$('tDate').value||today(),out=[];let first=null;
   if(!t||!m.length){alert('Pilih KA dan stasiun terlebih dahulu.');return}
+  if(m.some((c,i)=>$('a_'+i).value&&!jamSah($('a_'+i).value))){alert('Isi jam dengan format 24 jam, 4 angka. Contoh: 0030 atau 2330.');return}
   if(m.length===2&&m[0].blb){
     const a0=$('a_0').value,a1=$('a_1').value;
     if(a0&&a1&&dayNum($('p_1').value||kd)*1440+toMin(a1)<dayNum($('p_0').value||kd)*1440+toMin(a0)){alert('Jam keberangkatan tidak boleh lebih awal dari jam kedatangan.');return}
