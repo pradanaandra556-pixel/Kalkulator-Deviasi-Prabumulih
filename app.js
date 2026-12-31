@@ -35,7 +35,7 @@ function tick(){
   $('cdt').textContent=n.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 }
 function tab(t){
-  const m={calc:['pCalc','tbCalc'],rep:['pRep','tbRep'],rekap:['pRekap','tbRekap'],cal:['pCal','tbCal'],tp:['pTp','tbTp']};
+  const m={calc:['pCalc','tbCalc'],rep:['pRep','tbRep'],rekap:['pRekap','tbRekap'],cal:['pCal','tbCal'],tp:['pTp','tbTp'],emp:['pEmp','tbEmp']};
   for(const k in m){const on=k===t;$(m[k][0]).classList.toggle('hidden',!on);$(m[k][1]).classList.toggle('on',on)}
   calEdit=false;buildReport();if(t==='rekap')buildRekap();if(t==='cal')renderCal();
 }
@@ -239,6 +239,15 @@ function simpanTaspat(){
   store.set('kai_taspat',taspat);renderTaspat();
 }
 function hapusTaspat(id){if(!confirm('Hapus taspat ini?'))return;taspat=taspat.filter(y=>y.id!==id);store.set('kai_taspat',taspat);renderTaspat()}
+let empZ=1;
+function zoomEmp(f){empZ=f?Math.min(8,Math.max(1,empZ*f)):1;$('empImg').style.width=empZ*100+'%'}
+// Mouse: scroll = zoom ke arah kursor, seret = geser (sentuhan HP tidak diubah)
+(()=>{const img=$('empImg'),box=img.parentNode;let tarik=null;img.draggable=false;box.style.cursor='grab';
+box.addEventListener('wheel',e=>{e.preventDefault();const r=box.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,l=img.offsetWidth,px=(box.scrollLeft+x)/l,py=(box.scrollTop+y)/l;
+  zoomEmp(e.deltaY<0?1.2:1/1.2);const n=img.offsetWidth;box.scrollLeft=px*n-x;box.scrollTop=py*n-y},{passive:false});
+box.addEventListener('mousedown',e=>{if(e.button)return;e.preventDefault();tarik=[e.clientX+box.scrollLeft,e.clientY+box.scrollTop];box.style.cursor='grabbing'});
+addEventListener('mousemove',e=>{if(tarik){box.scrollLeft=tarik[0]-e.clientX;box.scrollTop=tarik[1]-e.clientY}});
+addEventListener('mouseup',()=>{tarik=null;box.style.cursor='grab'})})();
 function tr(i,k,v){if(k!=='status')return;tracks[i].status=v;store.set('kai_tracks',tracks);renderTracks();buildReport()}
 function trK(i){tracks[i].status='Kosong';store.set('kai_tracks',tracks);renderTracks();buildReport()}
 function buildReport(){
