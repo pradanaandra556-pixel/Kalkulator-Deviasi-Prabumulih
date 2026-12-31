@@ -216,27 +216,25 @@ function renderTracks(){
 }
 // Taspat (batas kecepatan sementara)
 let taspat=store.get('kai_taspat',[]),tpEdit=null;
-const TP=['Km','Jalur','Kec','Mulai','Selesai','Ket'];
+const TP=['Km','Jalur','Kec'];
 // Teks taspat untuk disalin ke LAPKA
-const ARAH=['Jalur Hulu arah Sta. Linggau','Jalur Hulu arah Sta. Tanjung Karang','Jalur Hilir arah Sta. Kertapati'];
-const barisTaspat=x=>`${x.km} : ${x.kec} km/jam${x.ket?' ('+x.ket+')':''}`;
+const ARAH=['Jalur Hulu Prabumulih - Tanjung Karang','Jalur Hilir Prabumulih - Lubuk Linggau','Jalur Hulu Prabumulih - Kertapati'];
+// Nama arah versi sebelumnya -> nama baru
+const ARAH_LAMA={'Jalur Hulu arah Sta. Tanjung Karang':ARAH[0],'Jalur Hulu arah Sta. Linggau':ARAH[1],'Jalur Hilir arah Sta. Kertapati':ARAH[2]};
+taspat.forEach(x=>{if(ARAH_LAMA[x.jalur])x.jalur=ARAH_LAMA[x.jalur]});
 // Kelompok per arah; catatan lama yang arahnya belum dipilih masuk "Arah belum dipilih"
 const perArah=a=>[...ARAH,'Arah belum dipilih'].map((n,i)=>[n,a.filter(x=>i<3?x.jalur===n:!ARAH.includes(x.jalur))]).filter((g,i)=>i<3||g[1].length);
-function salinTaspat(id){
-  const d=today(),a=id?taspat.filter(x=>x.id===id):taspat.filter(x=>(!x.mulai||x.mulai<=d)&&(!x.selesai||x.selesai>=d));
-  if(!a.length){alert('Tidak ada taspat yang berlaku hari ini.');return}
-  const g=perArah(a).filter(([,l])=>!id||l.length);
-  copyText('TASPAT\n\n'+g.map(([n,l])=>n.toUpperCase()+'\n'+(l.length?l.map((x,i)=>`${i+1}. ${barisTaspat(x)}`).join('\n'):'Nihil')).join('\n\n'),'Taspat disalin');
-}
+// Yang disalin hanya KM dan kecepatan. Salin semua berlaku untuk satu arah saja
+function salinArah(i){const a=perArah(taspat)[i][1];copyText(a.map((x,n)=>`${n+1}. ${x.km} : ${x.kec} km/jam`).join('\n'),'Taspat disalin')}
+function salinTaspat(id){const x=taspat.find(y=>y.id===id);if(x)copyText(`${x.km} : ${x.kec} km/jam`,'Taspat disalin')}
 function renderTaspat(){
-  $('tpList').innerHTML=perArah(taspat).map(([n,l])=>`<h3 style="margin:16px 0 0;font-size:15px">${n}</h3>`+(l.length?l.map(x=>`<div class="mvr" style="margin-top:8px"><b>${esc(x.km)}</b> · <b>${esc(x.kec)} km/jam</b><div class="sub">${esc(x.mulai||'-')} s/d ${esc(x.selesai||'seterusnya')} ${esc(x.ket||'')}</div><div class="bar"><button class="btn" type="button" onclick="salinTaspat('${esc(x.id)}')">Salin</button><button class="btn l" type="button" onclick="ubahTaspat('${esc(x.id)}')">Ubah</button><button class="btn l" type="button" onclick="hapusTaspat('${esc(x.id)}')">Hapus</button></div></div>`).join(''):'<p class="sub" style="margin:4px 0">Nihil</p>')).join('');
+  $('tpList').innerHTML=perArah(taspat).map(([n,l],i)=>`<h3 style="margin:16px 0 0;font-size:15px">${n}</h3>`+(l.length?l.map(x=>`<div class="mvr" style="margin-top:8px"><b>${esc(x.km)}</b> · <b>${esc(x.kec)} km/jam</b><div class="bar"><button class="btn" type="button" onclick="salinTaspat('${esc(x.id)}')">Salin</button><button class="btn l" type="button" onclick="ubahTaspat('${esc(x.id)}')">Ubah</button><button class="btn l" type="button" onclick="hapusTaspat('${esc(x.id)}')">Hapus</button></div></div>`).join(''):'<p class="sub" style="margin:4px 0">Nihil</p>')+(l.length?`<button class="btn" type="button" style="margin-top:8px" onclick="salinArah(${i})">Salin semua arah ini</button>`:'')).join('');
 }
 function ubahTaspat(id){const x=taspat.find(y=>y.id===id);if(!x)return;tpEdit=id;TP.forEach(f=>$('tp'+f).value=x[f.toLowerCase()]||'');$('tpBtn').textContent='Simpan perubahan'}
 function simpanTaspat(){
   const x={id:tpEdit||'tp'+Date.now()};TP.forEach(f=>x[f.toLowerCase()]=$('tp'+f).value.trim());
   if(!ARAH.includes(x.jalur)){alert('Pilih jalur / arah.');return}
   if(!x.km||!/^\d{1,3}$/.test(x.kec)){alert('Isi lokasi dan kecepatan (angka).');return}
-  if(x.mulai&&x.selesai&&x.selesai<x.mulai){alert('Tanggal selesai lebih awal dari mulai.');return}
   taspat=taspat.filter(y=>y.id!==x.id).concat(x);tpEdit=null;TP.forEach(f=>$('tp'+f).value='');$('tpBtn').textContent='Tambah taspat';
   store.set('kai_taspat',taspat);renderTaspat();
 }
