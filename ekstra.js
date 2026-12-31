@@ -46,9 +46,13 @@ async function sync(){
     }
     simpan();
     if(key)for(let i=0;i<ops.length;i+=20){
-      const b=ops.slice(i,i+20);
-      await api(key,{ops:b.map(({k,...o})=>o)});
-      b.forEach(o=>{if(o.del)delete seen[o.k];else seen[o.k]=canon(o.row)});simpan();
+      const b=ops.slice(i,i+20),kirim=x=>api(key,{ops:x.map(({k,...o})=>o)}),catat=x=>{x.forEach(o=>{if(o.del)delete seen[o.k];else seen[o.k]=canon(o.row)});simpan()};
+      try{await kirim(b);catat(b)}
+      catch(e){
+        if(e.message!=='400')throw e;
+        // Satu catatan yang ditolak server tidak boleh menahan data lain (termasuk taspat)
+        for(const o of b){try{await kirim([o]);catat([o])}catch(x){console.warn('ditolak server',o.k)}}
+      }
     }
   }catch(e){console.warn('sinkron riwayat',e)}finally{busy=false}
 }
