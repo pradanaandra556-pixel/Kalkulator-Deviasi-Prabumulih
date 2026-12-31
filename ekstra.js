@@ -5,6 +5,7 @@ let seen=store.get('kai_seen2',{}),busy=false;
 const simpan=()=>store.set('kai_seen2',seen);
 const local=()=>{
   const m=new Map(recs.map(r=>['riwayat|'+r.id,{t:'riwayat',row:r}]));
+  taspat.forEach(x=>m.set('laporan|'+x.id,{t:'laporan',row:x}));
   if(store.get('kai_tracks',null))m.set('laporan|tracks',{t:'laporan',row:{id:'tracks',v:tracks}});
   if(store.get('kai_cfg',null))m.set('laporan|cfg',{t:'laporan',row:{id:'cfg',v:{station:cfg.station,shift:cfg.shift}}});
   return m;
@@ -31,6 +32,7 @@ async function sync(){
       }else{
         const [t,id]=k.split('|');ubah=true;
         if(t==='riwayat'){recs=recs.filter(r=>String(r.id)!==id);if(b)recs.push(b.row)}
+        else if(id.startsWith('tp')){taspat=taspat.filter(x=>x.id!==id);if(b)taspat.push(b.row);store.set('kai_taspat',taspat);renderTaspat();buildReport()}
         else if(id==='tracks'&&b){tracks=b.row.v;store.set('kai_tracks',tracks)}
         else if(id==='cfg'&&b){cfg={...cfg,...b.row.v};store.set('kai_cfg',cfg);$('rSt').value=cfg.station;$('rShift').value=cfg.shift}
         if(b)seen[k]=bv;else delete seen[k];
@@ -51,7 +53,7 @@ async function sync(){
   }catch(e){console.warn('sinkron riwayat',e)}finally{busy=false}
 }
 // Hemat kuota: cek server tiap 60 detik saat halaman dilihat; perubahan di perangkat ini dikirim dalam 5 detik
-const tanda=()=>canon([recs,tracks,cfg.station,cfg.shift]);let terakhir=tanda();
+const tanda=()=>canon([recs,taspat,tracks,cfg.station,cfg.shift]);let terakhir=tanda();
 setInterval(()=>{const t=tanda();if(t!==terakhir){terakhir=t;sync()}},5000);
 setInterval(()=>{if(!document.hidden)sync()},60000);
 addEventListener('online',sync);

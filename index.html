@@ -18,6 +18,7 @@
  <button class="tab" id="tbRekap" onclick="tab('rekap')">📊 Rekap Bulanan</button>
  <button class="tab" id="tbCal" onclick="tab('cal')">📅 Kalender Dinasan</button>
  <button class="tab" id="tbTp" onclick="tab('tp')">🚧 Taspat</button>
+ <button class="tab" id="tbLk" onclick="tab('lk');lapkaBuka()">📝 LAPKA</button>
  <button class="tab" id="tbEmp" onclick="tab('emp')">🛤️ Emplasemen</button>
 </div></nav>
 
@@ -145,6 +146,15 @@
  </div>
 </section>
 
+<section id="pLk" class="hidden">
+ <div class="card"><div class="hd"><h2>Isian LAPKA</h2></div><div id="lkForm"></div></div>
+ <div class="card">
+  <div class="hd"><h2>Dokumen</h2><span class="sub">bisa diketik langsung</span></div>
+  <div class="bar" style="flex-wrap:wrap;margin-bottom:8px"><button class="btn" type="button" onclick="lapkaWord()">⬇ Unduh Word</button><button class="btn" type="button" onclick="lapkaCetak()">🖨 Print</button><button class="btn l" type="button" onclick="lapkaBaru()">Isi ulang dari formulir</button></div>
+  <div style="overflow:auto"><div id="lkDoc" contenteditable="true" spellcheck="false" style="background:#fff;color:#000;font:12pt 'Times New Roman',serif;padding:18px;min-width:520px;border:1px solid #bbb"></div></div>
+ </div>
+</section>
+
 <section id="pEmp" class="hidden">
  <div class="card">
   <div class="hd"><h2>Emplasemen Prabumulih</h2><span class="sub">Km 322+300</span></div>
@@ -179,6 +189,7 @@
 
 <script src="gapeka.js"></script>
 <script src="app.js"></script>
+<script src="lapka.js"></script>
 <script src="cloud.js"></script>
 <script src="ekstra.js"></script>
 </body></html>

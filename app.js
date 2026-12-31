@@ -35,7 +35,7 @@ function tick(){
   $('cdt').textContent=n.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 }
 function tab(t){
-  const m={calc:['pCalc','tbCalc'],rep:['pRep','tbRep'],rekap:['pRekap','tbRekap'],cal:['pCal','tbCal'],tp:['pTp','tbTp'],emp:['pEmp','tbEmp']};
+  const m={calc:['pCalc','tbCalc'],rep:['pRep','tbRep'],rekap:['pRekap','tbRekap'],cal:['pCal','tbCal'],tp:['pTp','tbTp'],lk:['pLk','tbLk'],emp:['pEmp','tbEmp']};
   for(const k in m){const on=k===t;$(m[k][0]).classList.toggle('hidden',!on);$(m[k][1]).classList.toggle('on',on)}
   calEdit=false;buildReport();if(t==='rekap')buildRekap();if(t==='cal')renderCal();
 }
