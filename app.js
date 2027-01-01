@@ -112,7 +112,7 @@ function showSched(keep){
   $('blbBox').classList.toggle('hidden',!canBlb);
   tunda=canBlb&&blb?cariTunda():null;
   $('blbChk').checked=canBlb&&blb;
-  $('mv').innerHTML=curMoves().map((c,i)=>`<div class="mvr"><div class="bar" style="justify-content:space-between;margin-bottom:8px"><b>${LBL[c.type]||c.type}${c.blb?' · BLB':''}</b><span class="sub">${c.blb?'Acuan GAPEKA (ls)':'GAPEKA'} <b class="mono">${esc(c.time)}</b></span></div><div class="row"><div><label>Jam Aktual</label><input type="text" inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" id="a_${i}" onclick="pilihJam(this)" onbeforeinput="timpaJam(event)" oninput="ketikJam(this);refresh()"></div><div><label>Tanggal Lewat</label><input type="date" id="p_${i}" oninput="pm[${i}]=true;refresh()"></div></div><p class="sub mono" id="v_${i}" style="margin:8px 0 0"></p></div>`).join('');
+  $('mv').innerHTML=curMoves().map((c,i)=>`<div class="mvr"><div class="bar" style="justify-content:space-between;margin-bottom:8px"><b>${LBL[c.type]||c.type}${c.blb?' · BLB':''}</b><span class="sub">${c.blb?'Acuan GAPEKA (ls)':'GAPEKA'} <b class="mono">${esc(c.time)}</b></span></div><div class="row"><div><label>Jam Aktual</label><input type="text" inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" id="a_${i}" onfocus="fokusJam(this)" onblur="lepasJam(this)" onclick="klikJam(this)" onkeydown="panahJam(event)" onbeforeinput="timpaJam(event)" oninput="ketikJam(this);refresh()"></div><div><label>Tanggal Lewat</label><input type="date" id="p_${i}" oninput="pm[${i}]=true;refresh()"></div></div><p class="sub mono" id="v_${i}" style="margin:8px 0 0"></p></div>`).join('');
   refresh();
 }
 const toMin=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
@@ -131,15 +131,32 @@ function curMoves(){
 function toggleBlb(){blb=$('blbChk').checked;showSched(true)}
 // Jam 24 jam: ketik 2330 menjadi 23:30 (tanpa AM/PM)
 function ketikJam(el){const d=el.value.replace(/\D/g,'').slice(0,4);el.value=d.length>2?d.slice(0,-2)+':'+d.slice(-2):d}
-// Satu kotak: ketuk jam atau menitnya, lalu ketik 2 angka untuk menimpa bagian itu saja
-function pilihJam(el){if(el.value.length===5){const a=el.selectionStart>2?3:0;el.setSelectionRange(a,a+2)}}
+// Satu kotak JJ:MM: bagian jam atau menit tersorot, angka menimpa bagian itu, panah kiri/kanan pindah bagian
+function sorotJam(el,b){el.dataset.b=b;el.dataset.d='';el.setSelectionRange(b*3,b*3+2)}
+function fokusJam(el){if(!el.value)el.value='--:--';setTimeout(()=>{if(document.activeElement===el)sorotJam(el,0)})}
+function klikJam(el){sorotJam(el,el.value!=='--:--'&&el.selectionStart>2?1:0)}
+function lepasJam(el){if(el.value==='--:--'){el.value='';refresh()}}
+function panahJam(e){
+  const el=e.target;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();sorotJam(el,e.key==='ArrowRight'?1:0)}
+  else if(e.key==='Enter'&&el.value==='--:--')el.value='';
+}
 function timpaJam(e){
-  const el=e.target,v=el.value;if(v.length!==5||!/^\d$/.test(e.data||''))return;
+  const el=e.target,hapus=/^delete/.test(e.inputType),angka=/^\d$/.test(e.data||'');
+  if(!hapus&&!angka)return;
   e.preventDefault();
-  let p=el.selectionStart;if(p===2||p>4)p=3;
-  el.value=v.slice(0,p)+e.data+v.slice(p+1);
-  if(p===1)el.setSelectionRange(3,5);else el.setSelectionRange(p+1,Math.min(p+2,5));
-  refresh();
+  let b=+el.dataset.b||0;
+  const p=/^..:..$/.test(el.value)?el.value.split(':'):['--','--'],awal=el.dataset.d||'';
+  let d='';
+  if(hapus)p[b]='--';
+  else{
+    const maks=b?59:23,dua=awal!==''&&+(awal+e.data)<=maks;
+    p[b]=dua?awal+e.data:'0'+e.data;
+    if(!dua&&+e.data*10<=maks)d=e.data;
+  }
+  el.value=p.join(':');
+  if(angka&&!d&&b===0)b=1;
+  sorotJam(el,b);el.dataset.d=d;refresh();
 }
 const jamSah=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 function refresh(){
