@@ -42,10 +42,11 @@ function tab(t){
 
 // ---- Kalkulator
 function fillTrains(keep){
-  const s=$('selTrain'),prev=keep||s.value;
+  const s=$('selTrain'),prev=keep||s.value,kosong=!keep&&s.options.length>0&&s.selectedIndex<0;
   s.innerHTML=master.map(t=>`<option value="${esc(t.trainNo)}">${esc(t.trainNo)} - ${esc(t.trainName)}</option>`).join('');
   if(!master.length){s.innerHTML='<option value="">(Master kosong)</option>'}
   else if(master.some(t=>t.trainNo===prev))s.value=prev;
+  if(kosong&&master.length)s.selectedIndex=-1;
   $('bMaster').textContent=master.length;syncTrainInput();fillSched();
 }
 const curTrain=()=>master.find(t=>t.trainNo===$('selTrain').value);
@@ -193,7 +194,7 @@ function saveRec(e){
   recs=baru.concat(recs);
   store.set('kai_history_records',recs);
   m.forEach((c,i)=>{$('a_'+i).value=''});
-  blb=false;showSched();pm={};$('hDateIn').value=lapOf(first);refresh();renderHist();toast('KA '+t.trainNo+': '+out.join(', ')+' mnt tersimpan');
+  blb=false;$('selTrain').selectedIndex=-1;syncTrainInput();fillSched();$('hDateIn').value=lapOf(first);refresh();renderHist();toast('KA '+t.trainNo+': '+out.join(', ')+' mnt tersimpan');
 }
 const pdOf=r=>r.passDate||r.trainDate;
 // Tanggal laporan: keberangkatan ikut tanggal kedatangannya (mis. datang 24, berangkat 25 -> masuk tanggal 24)
