@@ -111,7 +111,7 @@ function showSched(keep){
   $('blbBox').classList.toggle('hidden',!canBlb);
   tunda=canBlb&&!lewati?cariTunda():null;if(tunda)blb=true;
   $('blbChk').checked=canBlb&&blb;
-  $('mv').innerHTML=curMoves().map((c,i)=>`<div class="mvr"><div class="bar" style="justify-content:space-between;margin-bottom:8px"><b>${LBL[c.type]||c.type}${c.blb?' · BLB':''}</b><span class="sub">${c.blb?'Acuan GAPEKA (ls)':'GAPEKA'} <b class="mono">${esc(c.time)}</b></span></div><div class="row"><div><label>Jam Aktual</label><div style="display:flex;gap:4px;align-items:center"><input type="text" id="h_${i}" inputmode="numeric" maxlength="2" placeholder="00" aria-label="Jam" autocomplete="off" style="flex:1;min-width:0;text-align:center" onfocus="this.select()" onclick="this.select()" oninput="ketikJam(${i},this)"><b>:</b><input type="text" id="n_${i}" inputmode="numeric" maxlength="2" placeholder="00" aria-label="Menit" autocomplete="off" style="flex:1;min-width:0;text-align:center" onfocus="this.select()" onclick="this.select()" oninput="ketikJam(${i},this)"><input type="hidden" id="a_${i}"></div></div><div><label>Tanggal Lewat</label><input type="date" id="p_${i}" oninput="pm[${i}]=true;refresh()"></div></div><p class="sub mono" id="v_${i}" style="margin:8px 0 0"></p></div>`).join('');
+  $('mv').innerHTML=curMoves().map((c,i)=>`<div class="mvr"><div class="bar" style="justify-content:space-between;margin-bottom:8px"><b>${LBL[c.type]||c.type}${c.blb?' · BLB':''}</b><span class="sub">${c.blb?'Acuan GAPEKA (ls)':'GAPEKA'} <b class="mono">${esc(c.time)}</b></span></div><div class="row"><div><label>Jam Aktual</label><input type="text" inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" id="a_${i}" onclick="pilihJam(this)" onbeforeinput="timpaJam(event)" oninput="ketikJam(this);refresh()"></div><div><label>Tanggal Lewat</label><input type="date" id="p_${i}" oninput="pm[${i}]=true;refresh()"></div></div><p class="sub mono" id="v_${i}" style="margin:8px 0 0"></p></div>`).join('');
   refresh();
 }
 const toMin=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
@@ -129,12 +129,15 @@ function curMoves(){
 }
 function toggleBlb(){blb=$('blbChk').checked;if(!blb&&tunda)lewati=true;showSched(true)}
 // Jam 24 jam: ketik 2330 menjadi 23:30 (tanpa AM/PM)
-// Jam dan menit diketik di kotak terpisah (24 jam); a_ menyimpan gabungannya
-function ketikJam(i,el){
-  el.value=el.value.replace(/\D/g,'').slice(0,2);
-  const h=$('h_'+i).value,n=$('n_'+i).value;
-  $('a_'+i).value=h||n?(h?h.padStart(2,'0'):'')+':'+n:'';
-  if(el.id==='h_'+i&&h.length===2)$('n_'+i).focus();
+function ketikJam(el){const d=el.value.replace(/\D/g,'').slice(0,4);el.value=d.length>2?d.slice(0,-2)+':'+d.slice(-2):d}
+// Satu kotak: ketuk jam atau menitnya, lalu ketik 2 angka untuk menimpa bagian itu saja
+function pilihJam(el){if(el.value.length===5){const a=el.selectionStart>2?3:0;el.setSelectionRange(a,a+2)}}
+function timpaJam(e){
+  const el=e.target,v=el.value;if(v.length!==5||!/^\d$/.test(e.data||''))return;
+  e.preventDefault();
+  let p=el.selectionStart;if(p===2||p>4)p=3;
+  el.value=v.slice(0,p)+e.data+v.slice(p+1);
+  if(p===1)el.setSelectionRange(3,5);else el.setSelectionRange(p+1,Math.min(p+2,5));
   refresh();
 }
 const jamSah=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
@@ -159,7 +162,7 @@ function saveRec(e){
   e.preventDefault();
   const t=curTrain(),m=curMoves(),kd=$('tDate').value||today(),out=[];let first=null;
   if(!t||!m.length){alert('Pilih KA dan stasiun terlebih dahulu.');return}
-  if(m.some((c,i)=>$('a_'+i).value&&!jamSah($('a_'+i).value))){alert('Isi jam (00-23) dan menit 2 angka (00-59).');return}
+  if(m.some((c,i)=>$('a_'+i).value&&!jamSah($('a_'+i).value))){alert('Isi jam dengan format 24 jam, 4 angka. Contoh: 0030 atau 2330.');return}
   if(m.length===2&&m[0].blb){
     const a0=$('a_0').value,a1=$('a_1').value;
     if(a0&&a1&&dayNum($('p_1').value||kd)*1440+toMin(a1)<dayNum($('p_0').value||kd)*1440+toMin(a0)){alert('Jam keberangkatan tidak boleh lebih awal dari jam kedatangan.');return}
@@ -189,7 +192,7 @@ function saveRec(e){
   if(ganda.length){alert(`PERINGATAN: KA ${t.trainNo} sudah diinput hari itu (${ganda.join(', ')}).\n\nData tidak disimpan. Kalau mau diperbaiki, hapus dulu catatan lama di Riwayat, lalu input ulang.`);return}
   recs=baru.concat(recs);
   store.set('kai_history_records',recs);
-  m.forEach((c,i)=>{$('a_'+i).value=$('h_'+i).value=$('n_'+i).value=''});
+  m.forEach((c,i)=>{$('a_'+i).value=''});
   blb=false;showSched();pm={};$('hDateIn').value=lapOf(first);refresh();renderHist();toast('KA '+t.trainNo+': '+out.join(', ')+' mnt tersimpan');
 }
 const pdOf=r=>r.passDate||r.trainDate;
