@@ -231,14 +231,13 @@ const perArah=a=>(a=[...a].sort((x,y)=>urutan(x)-urutan(y)),[...ARAH,'Arah belum
 const lokasi=x=>{if(!x.petak)return x.km;const p=x.petak.trim(),km='km '+String(x.km).replace(/^km\.?\s*/i,'');
   if(/emplasemen/i.test(p))return `${p} ${km}`;
   return (p.includes('-')?'antara sta ':'emplasemen sta ')+p.replace(/^sta\.?\s+/i,'')+' '+km};
-async function salinTebal(a,nomor){
-  const no=i=>nomor?i+1+'. ':'';
-  const teks=a.map((x,i)=>`${no(i)}${lokasi(x)} *kecepatan ${x.kec}*`).join('\n');
-  const html=a.map((x,i)=>`${no(i)}${esc(lokasi(x))} <b>kecepatan ${esc(x.kec)}</b>`).join('<br>');
+async function salinTebal(a){
+  const teks=a.map(x=>`${lokasi(x)} *kecepatan ${x.kec}*`).join('\n');
+  const html=a.map(x=>`${esc(lokasi(x))} <b>kecepatan ${esc(x.kec)}</b>`).join('<br>');
   try{await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([teks],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);toast('Taspat disalin')}
   catch(e){copyText(teks,'Taspat disalin')}
 }
-function salinArah(i){salinTebal(perArah(taspat)[i][1],true)}
+function salinArah(i){salinTebal(perArah(taspat)[i][1])}
 function salinTaspat(id){const x=taspat.find(y=>y.id===id);if(x)salinTebal([x])}
 // Geser urutan dengan pegangan ☰ (jari atau mouse), dalam arah yang sama
 function geserTaspat(ev){
@@ -249,7 +248,7 @@ function geserTaspat(ev){
   addEventListener('pointermove',gerak);addEventListener('pointerup',lepas);addEventListener('pointercancel',lepas);
 }
 function renderTaspat(){
-  $('tpList').innerHTML=perArah(taspat).map(([n,l],i)=>`<h3 style="margin:16px 0 0;font-size:15px">${n}</h3>`+(l.length?'<div>'+l.map(x=>`<div class="mvr" data-id="${esc(x.id)}" style="margin-top:8px"><span onpointerdown="geserTaspat(event)" title="Geser" style="float:right;cursor:grab;touch-action:none;user-select:none;padding:4px 14px;font-size:22px">☰</span>${esc(lokasi(x))} <b>kecepatan ${esc(x.kec)}</b><div class="bar"><button class="btn" type="button" onclick="salinTaspat('${esc(x.id)}')">Salin</button><button class="btn l" type="button" onclick="ubahTaspat('${esc(x.id)}')">Ubah</button><button class="btn l" type="button" onclick="hapusTaspat('${esc(x.id)}')">Hapus</button></div></div>`).join('')+'</div>':'<p class="sub" style="margin:4px 0">Nihil</p>')+(l.length?`<button class="btn" type="button" style="margin-top:8px" onclick="salinArah(${i})">Salin semua arah ini</button>`:'')).join('');
+  $('tpList').innerHTML=perArah(taspat).map(([n,l],i)=>`<h3 style="margin:16px 0 0;font-size:15px">${n}</h3>`+(l.length?'<div>'+l.map(x=>`<div class="mvr" data-id="${esc(x.id)}" style="margin-top:8px"><div style="display:flex;gap:6px;align-items:center"><div style="flex:1;min-width:0">${esc(lokasi(x))} <b>kecepatan ${esc(x.kec)}</b></div><button class="btn l" type="button" title="Salin" aria-label="Salin" style="padding:6px 10px" onclick="salinTaspat('${esc(x.id)}')">📋</button><button class="btn l" type="button" title="Hapus" aria-label="Hapus" style="padding:6px 10px" onclick="hapusTaspat('${esc(x.id)}')">🗑️</button><span onpointerdown="geserTaspat(event)" title="Geser" style="cursor:grab;touch-action:none;user-select:none;padding:4px 8px;font-size:22px">☰</span></div><div class="bar"><button class="btn l" type="button" onclick="ubahTaspat('${esc(x.id)}')">Ubah</button></div></div>`).join('')+'</div>':'<p class="sub" style="margin:4px 0">Nihil</p>')+(l.length?`<button class="btn" type="button" style="margin-top:8px" onclick="salinArah(${i})">Salin semua arah ini</button>`:'')).join('');
 }
 function ubahTaspat(id){const x=taspat.find(y=>y.id===id);if(!x)return;tpEdit=id;TP.forEach(f=>$('tp'+f).value=x[f.toLowerCase()]||'');$('tpBtn').textContent='Simpan perubahan'}
 function simpanTaspat(){
