@@ -99,7 +99,7 @@ function fillSched(){
   showSched();
 }
 // Kedatangan BLB yang belum ada keberangkatannya (maks 3 hari lalu)
-let tunda=null,lewati=false;
+let tunda=null;
 function cariTunda(){
   const t=curTrain();if(!t)return null;
   const sama=(r,u)=>r.type===u&&r.trainNo===t.trainNo&&r.station===$('selSched').value;
@@ -107,10 +107,10 @@ function cariTunda(){
 }
 function showSched(keep){
   pm={};
-  if(keep!==true){blb=false;lewati=false}
+  if(keep!==true)blb=false;
   const bm=baseMoves(),canBlb=bm.some(x=>x.type==='ls')&&!bm.some(x=>x.type!=='ls');
   $('blbBox').classList.toggle('hidden',!canBlb);
-  tunda=canBlb&&!lewati?cariTunda():null;if(tunda)blb=true;
+  tunda=canBlb&&blb?cariTunda():null;
   $('blbChk').checked=canBlb&&blb;
   $('mv').innerHTML=curMoves().map((c,i)=>`<div class="mvr"><div class="bar" style="justify-content:space-between;margin-bottom:8px"><b>${LBL[c.type]||c.type}${c.blb?' · BLB':''}</b><span class="sub">${c.blb?'Acuan GAPEKA (ls)':'GAPEKA'} <b class="mono">${esc(c.time)}</b></span></div><div class="row"><div><label>Jam Aktual</label><input type="text" inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" id="a_${i}" onclick="pilihJam(this)" onbeforeinput="timpaJam(event)" oninput="ketikJam(this);refresh()"></div><div><label>Tanggal Lewat</label><input type="date" id="p_${i}" oninput="pm[${i}]=true;refresh()"></div></div><p class="sub mono" id="v_${i}" style="margin:8px 0 0"></p></div>`).join('');
   refresh();
@@ -128,7 +128,7 @@ function curMoves(){
   if(blb&&ls&&!b.some(x=>x.type!=='ls'))return ['dat','ber'].map(type=>({station:ls.station,type,time:ls.time,blb:true}));
   return b;
 }
-function toggleBlb(){blb=$('blbChk').checked;if(!blb&&tunda)lewati=true;showSched(true)}
+function toggleBlb(){blb=$('blbChk').checked;showSched(true)}
 // Jam 24 jam: ketik 2330 menjadi 23:30 (tanpa AM/PM)
 function ketikJam(el){const d=el.value.replace(/\D/g,'').slice(0,4);el.value=d.length>2?d.slice(0,-2)+':'+d.slice(-2):d}
 // Satu kotak: ketuk jam atau menitnya, lalu ketik 2 angka untuk menimpa bagian itu saja
