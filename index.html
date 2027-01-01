@@ -38,6 +38,12 @@
    <button class="btn w" type="submit">＋ Hitung Deviasi & Tambah ke Laporan</button>
   </form>
  </div>
+ <div>
+  <div class="card hist" style="padding:0;overflow:hidden">
+   <div class="hd" style="padding:14px 16px 10px;margin:0"><div class="bar"><h2>Riwayat Tgl Lewat</h2><input type="date" id="hDateIn" style="width:auto;padding:5px 8px" onchange="renderHist()"></div>
+    <div class="bar"><button class="btn g" style="padding:6px 10px;font-size:12px" onclick="exportCSV()">CSV</button><button class="btn l" onclick="backupRec()">Cadangkan</button><label class="btn l">Pulihkan<input type="file" accept=".json" hidden onchange="restoreRec(event)"></label></div></div>
+   <div class="tw" style="max-height:50vh;overflow:auto;-webkit-overflow-scrolling:touch"><table><thead><tr><th>KA / Tanggal</th><th>Stasiun</th><th>Gerak</th><th>GAPEKA</th><th>Aktual</th><th>Deviasi</th><th></th></tr></thead><tbody id="hBody"></tbody></table></div>
+  </div>
  <div class="sumP">
   <div class="tiles">
    <div class="tile"><span>KA Lewat</span><b id="fL">0</b></div>
@@ -46,12 +52,6 @@
   </div>
   <div class="fd" id="fD"></div>
  </div>
- <div>
-  <div class="card hist" style="padding:0;overflow:hidden">
-   <div class="hd" style="padding:14px 16px 10px;margin:0"><div class="bar"><h2>Riwayat Tgl Lewat</h2><input type="date" id="hDateIn" style="width:auto;padding:5px 8px" onchange="renderHist()"></div>
-    <div class="bar"><button class="btn g" style="padding:6px 10px;font-size:12px" onclick="exportCSV()">CSV</button><button class="btn l" onclick="backupRec()">Cadangkan</button><label class="btn l">Pulihkan<input type="file" accept=".json" hidden onchange="restoreRec(event)"></label></div></div>
-   <div class="tw" style="max-height:50vh;overflow:auto;-webkit-overflow-scrolling:touch"><table><thead><tr><th>KA / Tanggal</th><th>Stasiun</th><th>Gerak</th><th>GAPEKA</th><th>Aktual</th><th>Deviasi</th><th></th></tr></thead><tbody id="hBody"></tbody></table></div>
-  </div>
  </div>
 </section>
 
