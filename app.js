@@ -113,8 +113,11 @@ function showSched(keep){
   tunda=canBlb&&blb?cariTunda():null;
   $('blbChk').checked=canBlb&&blb;
   $('mv').innerHTML=curMoves().map((c,i)=>`<div class="mvr"><div class="bar" style="justify-content:space-between;margin-bottom:8px"><b>${LBL[c.type]||c.type}${c.blb?' · BLB':''}</b><span class="sub">${c.blb?'Acuan GAPEKA (ls)':'GAPEKA'} <b class="mono">${esc(c.time)}</b></span></div><div class="row"><div><label>Jam Aktual</label><input type="text" inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" id="a_${i}" onfocus="fokusJam(this)" onblur="lepasJam(this)" onclick="klikJam(this)" onkeydown="panahJam(event)" onbeforeinput="timpaJam(event)" oninput="ketikJam(this);refresh()"></div><div><label>Tanggal Lewat</label><input type="date" id="p_${i}" oninput="pm[${i}]=true;refresh()"></div></div><p class="sub mono" id="v_${i}" style="margin:8px 0 0"></p></div>`).join('');
+  const sd=datangSudah(baseMoves());
+  if(sd)$('mv').insertAdjacentHTML('afterbegin',`<p class="sub">Kedatangan sudah diinput (${esc(sd.actualTime)}). Tinggal isi keberangkatan.</p>`);
   refresh();
 }
+$('tDate').addEventListener('change',()=>showSched(true));
 const toMin=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
 const dayNum=s=>{const[y,m,d]=s.split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)};
 const addDays=(s,n)=>{const[y,m,d]=s.split('-').map(Number);return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10)};
@@ -126,7 +129,14 @@ function curMoves(){
   const b=baseMoves(),ls=b.find(x=>x.type==='ls');
   if(blb&&ls&&tunda)return [{station:ls.station,type:'ber',time:ls.time,blb:true,dat:tunda}];
   if(blb&&ls&&!b.some(x=>x.type!=='ls'))return ['dat','ber'].map(type=>({station:ls.station,type,time:ls.time,blb:true}));
-  return b;
+  return datangSudah(b)?b.filter(x=>x.type!=='dat'):b;
+}
+// Kedatangan hari itu sudah diinput tapi belum berangkat: tinggal isi keberangkatan
+function datangSudah(b){
+  const t=curTrain();if(!t||!b.some(x=>x.type==='ber'))return null;
+  const kd=$('tDate').value||today(),w=new Date(),kini=w.getHours()*60+w.getMinutes();
+  const sama=(r,u)=>r.type===u&&r.trainNo===t.trainNo&&r.station===$('selSched').value;
+  return recs.find(r=>sama(r,'dat')&&!r.blb&&(r.trainDate===kd||(r.trainDate===addDays(kd,-1)&&(kini-toMin(r.actualTime)+1440)%1440<=720))&&!recs.some(x=>sama(x,'ber')&&x.trainDate===r.trainDate))||null;
 }
 function toggleBlb(){blb=$('blbChk').checked;showSched(true)}
 // Jam 24 jam: ketik 2330 menjadi 23:30 (tanpa AM/PM)
